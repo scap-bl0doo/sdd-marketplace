@@ -1,0 +1,12 @@
+{
+  "name": "sdd-marketplace",
+  "description": "Plugin de Spec-Driven Development para o Claude Code",
+  "owner": { "name": "João Scapinello" },
+  "plugins": [
+    {
+      "name": "sdd",
+      "source": "./plugins/sdd",
+      "description": "Spec-Driven Development com specs vivas, gates de aprovação e rastreabilidade requisito → tarefa → teste"
+    }
+  ]
+}
