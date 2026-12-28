@@ -29,6 +29,6 @@ Se a mudança em mente não justifica SDD, diga isso. Usar a menor quantidade de
 | `/sdd:implement` | Executar as tarefas aprovadas |
 | `/sdd:fix` | Corrigir um bug com causa raiz e proteção contra regressão |
 | `/sdd:review` | Revisão independente dos artefatos |
-| `/sdd:verify` | Conferir a implementação contra cada cenário |
+| `/sdd:verify` | Provar cada cenário e fechar as lacunas |
 | `/sdd:archive` | Incorporar os deltas às specs vivas |
 | `/sdd:status` | Onde cada mudança está |

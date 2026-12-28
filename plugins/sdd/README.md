@@ -42,7 +42,7 @@ O plugin escolhe o tamanho do processo, pede sua aprovação onde ela importa e 
 | `/sdd:implement` | Executa as tarefas aprovadas |
 | `/sdd:fix <bug>` | Trilha de correção |
 | `/sdd:review` | Revisão independente dos artefatos |
-| `/sdd:verify` | Confere cada cenário contra a implementação |
+| `/sdd:verify` | Prova cada cenário e transforma lacunas em tarefas, até fechar |
 | `/sdd:archive` | Incorpora os deltas às specs vivas |
 | `/sdd:status` | Situação e próximo passo |
 
@@ -65,15 +65,20 @@ Estas regras ficam em `scripts/`, sem depender do julgamento do modelo:
 
 - **Gates:** nada é aprovado com dúvida em aberto, requisito sem cenário, tarefa sem verificação ou requisito sem tarefa.
 - **Aprovações com hash:** editar um artefato aprovado vence a aprovação dele e das fases seguintes.
+- **Prova por cenário:** cada cenário novo é visto falhando e depois passando. Teste pulado, ausente ou que nunca falhou não conta. Se o código mudar, a prova vence.
+- **Regressão:** teste falhando em requisito de outra mudança impede a verificação.
+- **Memória do código:** ao ler ou editar um arquivo, o Claude recebe os requisitos vivos que ele sustenta.
 - **Rastreabilidade:** requisito → tarefa → teste, pelo ID do cenário (`AUTH-001.1`, ou `AUTH_001_1` em nomes de função).
 - **Conflitos:** duas mudanças no mesmo requisito não se sobrescrevem em silêncio.
 
 **O que não é garantido:**
 
-- A CLI confirma que um teste cita o cenário, não que o teste é bom. Isso cabe ao agente `verifier` e a você.
+- A prova mostra que o teste falhou e depois passou, não que ele afirma a coisa certa. Isso cabe ao agente `verifier` e a você.
+- A memória conhece os arquivos listados nas tarefas, na seção "Código" das specs e os que citam IDs. Arquivo renomeado perde a ligação até ser registrado de novo; `why` mostra quais.
+- A memória é um aviso, não um bloqueio. Quem impede a quebra de seguir adiante é a prova.
+- Lacunas podem ser aceitas com um motivo, que fica registrado. Teste falhando em cenário da própria mudança, não.
 - `approve` é executado pelo Claude depois do seu "sim". O script não tem como provar que você respondeu.
-- Mudança de código depois da verificação não é detectada. Verifique de novo.
-- A guarda só vê as ferramentas de edição. Arquivo alterado por comando de shell passa.
+- A guarda e a memória só veem as ferramentas de leitura e edição. Arquivo lido ou alterado por comando de shell passa sem aviso.
 
 ## Configuração (`sdd/config.json`)
 
@@ -82,6 +87,9 @@ Estas regras ficam em `scripts/`, sem depender do julgamento do modelo:
 | `language` | Idioma dos artefatos (`pt-BR`, `en`...) |
 | `guard` | Ao editar código sem tarefas aprovadas: `warn` avisa uma vez por sessão (padrão), `ask` pede confirmação, `deny` bloqueia, `off` desliga |
 | `guardIgnore` | Globs que a guarda ignora. Testes são sempre livres |
+| `testCommand` | Comando que roda a suíte e gera um relatório JUnit XML. Necessário para a prova ([exemplos](reference/prova.md)) |
+| `testReport` | Onde o relatório é gravado (padrão `sdd/.cache/junit.xml`) |
+| `memory` | `true` (padrão) mostra os requisitos ao ler ou editar um arquivo; `false` desliga |
 | `testPathRegex` | Como reconhecer arquivos de teste no seu projeto |
 
 Para usar modelos próprios, copie um arquivo de `templates/` para `sdd/templates/` e edite.
@@ -91,6 +99,8 @@ Para reduzir pedidos de permissão, adicione ao `settings.json`:
 ```json
 { "permissions": { "allow": ["Skill(sdd *)"] } }
 ```
+
+O `prove` executa o `testCommand` do projeto. Por isso ele não vem pré-aprovado: em repositório de terceiros, confira o comando antes de permitir.
 
 Fora de projetos com `sdd/config.json`, os hooks não fazem nada.
 
@@ -102,4 +112,4 @@ claude plugin validate --strict .          validação do formato
 claude --plugin-dir <pasta do plugin>      testar sem instalar
 ```
 
-A pesquisa por trás das decisões está em [docs/METODOLOGIA.md](docs/METODOLOGIA.md).
+O que mudou em cada versão está no [CHANGELOG](CHANGELOG.md). A pesquisa por trás das decisões está em [docs/METODOLOGIA.md](docs/METODOLOGIA.md).

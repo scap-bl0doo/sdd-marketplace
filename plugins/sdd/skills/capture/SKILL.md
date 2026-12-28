@@ -34,7 +34,13 @@ Uma capacidade por vez, de preferência a que vai mudar em breve. Se o alvo for 
    ## Requisitos
 
    ### ABC-001: ...
+
+   ## Código
+
+   - `src/caminho/arquivo.js`: ABC-001, ABC-002
    ```
+
+   A seção "Código" liga arquivos a requisitos. É ela que faz o plugin avisar quem editar esses arquivos depois. Para arquivos entregues por mudanças SDD, a ligação vem das tarefas e não precisa ser escrita.
 
    O primeiro ID vem de `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" next-id <PREFIXO>`.
 6. Rode `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" validate` e corrija os erros.

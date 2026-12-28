@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 export class SddError extends Error {}
 
@@ -17,6 +17,9 @@ export const DEFAULT_CONFIG = {
   schema: 1,
   language: 'pt-BR',
   guard: 'warn',
+  memory: true,
+  testCommand: null,
+  testReport: 'sdd/.cache/junit.xml',
   guardIgnore: ['*.md', '.github/**', '.vscode/**', '.claude/**', '.gitignore'],
   testPathRegex: '(^|/)(tests?|specs?|__tests__|e2e|cypress)/|[._-](test|spec)s?\\.|_test\\.|(^|/)test_|Tests?\\.\\w+$|\\.feature$',
 };
@@ -74,6 +77,8 @@ export function loadConfig(root) {
   const c = { ...DEFAULT_CONFIG, ...readJson(path.join(root, 'sdd', 'config.json')) };
   if (!GUARDS.includes(c.guard)) throw new SddError(`guard inválido em sdd/config.json: "${c.guard}" (use ${GUARDS.join(', ')})`);
   try { new RegExp(c.testPathRegex); } catch { throw new SddError('testPathRegex inválida em sdd/config.json'); }
+  if (c.testCommand !== null && (typeof c.testCommand !== 'string' || !c.testCommand.trim())) throw new SddError('testCommand em sdd/config.json deve ser um texto com o comando, ou null.');
+  if (typeof c.testReport !== 'string' || !c.testReport) throw new SddError('testReport inválido em sdd/config.json');
   return c;
 }
 const P = {
@@ -83,6 +88,12 @@ const P = {
   change: (r, s) => path.join(r, 'sdd', 'changes', s),
   archive: (r) => path.join(r, 'sdd', 'archive'),
 };
+
+// Glob mínimo: "**" cruza pastas, "*" não. Sem "/", casa com o nome em qualquer pasta.
+export function glob(pattern, rel) {
+  const re = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*|\*|\?/g, (m) => ({ '**': '.*', '*': '[^/]*', '?': '[^/]' })[m]);
+  return new RegExp(`^${re}$`, 'i').test(pattern.includes('/') ? rel : rel.split('/').pop());
+}
 
 // ---------- parsing ----------
 // Apaga comentários HTML e blocos de código preservando a numeração das linhas.
@@ -128,11 +139,18 @@ export function parseSpec(text) {
     else if (section === 'PURPOSE') out.purpose += l + '\n';
   });
   for (const r of out.reqs) {
+    for (const s of r.scenarios) s.hash = hash([s.title, ...s.body.map((l) => l.trim()).filter(Boolean)].join('\n'));
     r.text = raw.slice(r.start, r.end).join('\n').trimEnd();
     r.hash = hash(r.text);
   }
   out.purpose = out.purpose.trim();
   return out;
+}
+// "- Arquivos: `src/a.js` (novo), src/b/" -> ['src/a.js', 'src/b/']
+function parsePaths(s) {
+  const ticks = [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+  return (ticks.length ? ticks : s.replace(/\([^)]*\)/g, '').split(/[,;]|\s(?:e|and)\s/))
+    .map((p) => p.trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/:\d+(-\d+)?$/, '')).filter((p) => p && !/\s{2,}/.test(p));
 }
 export function parseTasks(text) {
   const tasks = [];
@@ -146,13 +164,14 @@ export function parseTasks(text) {
         refs: tags.flatMap((t) => t.split(/\s*,\s*/)).filter((t) => new RegExp(`^${ID}$`).test(t)),
         infra: tags.some((t) => /^INFRA$/i.test(t)),
         deps: [...m[3].matchAll(/\((?:depende|depends)[^)]*\)/gi)].flatMap((x) => x[0].match(/T\d{3,}/g) ?? []),
-        title: m[3].replace(/\[[^\]]+\]/g, '').replace(/\s+/g, ' ').trim(), verify: false, files: false,
+        title: m[3].replace(/\[[^\]]+\]/g, '').replace(/\s+/g, ' ').trim(), verify: false, files: false, paths: [],
       });
     } else if (/^\s*[-*] \[.?\]/.test(l)) bad.push({ line: i + 1, text: l.trim() });
     else if (tasks.length) {
       const t = tasks[tasks.length - 1];
       if (/^\s+[-*] +(Verificar|Verify):\s*\S/i.test(l)) t.verify = true;
-      if (/^\s+[-*] +(Arquivos|Files):\s*\S/i.test(l)) t.files = true;
+      const f = l.match(/^\s+[-*] +(?:Arquivos|Files):\s*(\S.*)/i);
+      if (f) { t.files = true; t.paths.push(...parsePaths(f[1])); }
     }
   });
   return { tasks, bad };
@@ -213,7 +232,8 @@ const planHash = (c) => chain(c, 'tasks');
 export function phase(c) {
   for (const g of c.track.gates) if (gateStatus(c, g) !== 'ok') return g;
   if (c.tasks.tasks.some((t) => !t.done)) return 'implement';
-  return c.state.verified?.plan === planHash(c) ? 'archive' : 'verify';
+  // A impressão do código é cara, então só é calculada quando o resto já confere.
+  return c.state.verified?.plan === planHash(c) && c.state.verified.code === fingerprint(c.root, loadConfig(c.root)) ? 'archive' : 'verify';
 }
 const NEXT = {
   spec: (s) => `/sdd:specify ${s}`, design: (s) => `/sdd:design ${s}`, tasks: (s) => `/sdd:tasks ${s}`,
@@ -225,8 +245,10 @@ export function summary(root, slug) {
   const t = c.tasks.tasks;
   // Na trilha quick, spec pronta segue para as tarefas: a aprovação é única, no fim.
   const specReady = c.state.track === 'quick' && ph === 'spec' && !validateChange(c, 'spec').some((i) => i.level === 'error');
+  const pr = ['implement', 'verify'].includes(ph) ? proof(c, loadConfig(root)) : null;
   return {
     slug, track: c.state.track, phase: ph,
+    proof: pr && { configured: pr.configured, ran: !!pr.run, stale: pr.stale, changed: pr.changed, done: pr.rows.filter((r) => ['proved', 'manual'].includes(r.state)).length, total: pr.rows.length },
     gates: Object.fromEntries(c.track.gates.map((g) => [g, gateStatus(c, g)])),
     tasks: { done: t.filter((x) => x.done).length, total: t.length },
     nextTask: ph === 'implement' ? t.find((x) => !x.done && x.deps.every((d) => t.find((y) => y.id === d)?.done))?.id ?? null : null,
@@ -373,6 +395,7 @@ function projectFiles(root) {
 }
 // AUTH-001.2 também casa com AUTH_001_2, para linguagens que não aceitam "-" e "." em nomes.
 const RE_REF = /(?<![A-Za-z0-9])([A-Za-z][A-Za-z0-9]*)[-_](\d{3,})[._](\d+)(?!\d)/g;
+const refsIn = (s) => [...new Set([...s.matchAll(RE_REF)].map((m) => `${m[1].toUpperCase()}-${m[2]}.${m[3]}`))];
 export function scanTests(root, config) {
   const re = new RegExp(config.testPathRegex);
   const hits = new Map();
@@ -382,8 +405,7 @@ export function scanTests(root, config) {
     let text;
     try { if (fs.statSync(abs).size > 2e6) continue; text = fs.readFileSync(abs, 'utf8'); } catch { continue; }
     text.split('\n').forEach((l, i) => {
-      for (const m of l.matchAll(RE_REF)) {
-        const id = `${m[1].toUpperCase()}-${m[2]}.${m[3]}`;
+      for (const id of refsIn(l)) {
         if (!hits.has(id)) hits.set(id, []);
         if (hits.get(id).length < 5) hits.get(id).push(`${f}:${i + 1}`);
       }
@@ -391,15 +413,16 @@ export function scanTests(root, config) {
   }
   return hits;
 }
+// Requisitos que a mudança entrega ou toca: os do delta e os existentes citados nas tarefas.
+function scope(c) {
+  const main = mainIndex(c.root);
+  const all = c.deltas.flatMap((d) => d.reqs);
+  const own = new Set(all.map((r) => r.id));
+  const cited = [...new Set(c.tasks.tasks.flatMap((t) => t.refs))].filter((id) => !own.has(id) && main.has(id)).map((id) => main.get(id));
+  return { main, reqs: [...all.filter((r) => r.section !== 'REMOVED'), ...cited], ids: new Set([...own, ...cited.map((r) => r.id)]) };
+}
 export function trace(root, config, c = null) {
-  let reqs;
-  if (c) {
-    const main = mainIndex(root);
-    const delta = c.deltas.flatMap((d) => d.reqs).filter((r) => r.section !== 'REMOVED');
-    const gone = new Set(c.deltas.flatMap((d) => d.reqs.map((r) => r.id)));
-    const cited = [...new Set(c.tasks.tasks.flatMap((t) => t.refs))].filter((id) => !gone.has(id) && main.has(id)).map((id) => main.get(id));
-    reqs = [...delta, ...cited];
-  } else reqs = mainSpecs(root).flatMap((s) => s.reqs);
+  const reqs = c ? scope(c).reqs : mainSpecs(root).flatMap((s) => s.reqs);
   const hits = scanTests(root, config);
   const rows = reqs.flatMap((r) => r.scenarios.map((s) => ({
     id: s.id, title: s.title, req: r.id, tests: hits.get(s.id) ?? [],
@@ -407,6 +430,194 @@ export function trace(root, config, c = null) {
     status: hits.has(s.id) ? 'test' : s.manual ? 'manual' : 'missing',
   })));
   return { rows, missing: rows.filter((r) => r.status === 'missing').map((r) => r.id) };
+}
+
+// ---------- prova por cenário ----------
+const decode = (s) => s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(lt|gt|amp|quot|apos));/gi, (_, h, d, n) => (n ? { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" }[n.toLowerCase()] : String.fromCodePoint(h ? parseInt(h, 16) : Number(d))));
+// Lê JUnit XML, o formato que quase todo executor de testes sabe gerar.
+export function parseJUnit(xml) {
+  const text = xml.replace(/<!--[\s\S]*?-->/g, '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;'));
+  const attr = (s, n) => { const m = s.match(new RegExp(`(?:^|\\s)${n}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`)); return m ? decode(m[1] ?? m[2]) : ''; };
+  const cases = [], suites = [];
+  let cur = null;
+  for (const m of text.matchAll(/<(\/?)(testsuite|testcase|failure|error|skipped)(?=[\s\/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/g)) {
+    const [, close, tag, raw] = m;
+    const self = /\/\s*$/.test(raw);
+    if (tag === 'testsuite') { if (close) suites.pop(); else if (!self) suites.push(attr(raw, 'name')); }
+    else if (tag === 'testcase') {
+      if (close) { cur = null; continue; }
+      cur = { name: attr(raw, 'name'), full: [...suites, attr(raw, 'classname'), attr(raw, 'name')].join(' '), status: 'pass', message: '' };
+      cases.push(cur);
+      if (self) cur = null;
+    } else if (cur && !close) {
+      if (tag === 'skipped') { if (cur.status === 'pass') cur.status = 'skip'; }
+      else {
+        cur.status = 'fail';
+        const body = self ? '' : decode(text.slice(m.index + m[0].length).split('<', 1)[0]);
+        cur.message ||= (attr(raw, 'message') || body).trim().split('\n')[0].slice(0, 200);
+      }
+    }
+  }
+  return cases;
+}
+// Impressão digital do código: muda quando qualquer arquivo relevante muda, inclusive fora do Git.
+function codeFiles(root, config) {
+  const skip = [...config.guardIgnore, config.testReport];
+  return [...new Set(projectFiles(root))].filter((f) => !f.startsWith('sdd/') && !skip.some((g) => glob(g, f))).sort();
+}
+export function fingerprint(root, config) {
+  const h = crypto.createHash('sha256');
+  for (const f of codeFiles(root, config)) {
+    let b;
+    try { b = fs.readFileSync(path.join(root, f)); } catch { continue; }
+    // Ignora CRLF x LF, para a prova valer em outra máquina.
+    h.update(`${f}\0`).update(crypto.createHash('sha256').update(b.includes(13) ? Buffer.from(b.toString('latin1').replace(/\r\n/g, '\n'), 'latin1') : b).digest());
+  }
+  return h.digest('hex').slice(0, 16);
+}
+function changedSince(root, config, at) {
+  const t = Date.parse(at);
+  return codeFiles(root, config).filter((f) => { try { return fs.statSync(path.join(root, f)).mtimeMs > t; } catch { return false; } }).slice(0, 5);
+}
+const evidenceFile = (c) => path.join(c.dir, 'evidence.json');
+const loadEvidence = (c) => (exists(evidenceFile(c)) ? readJson(evidenceFile(c)) : { schema: 1, red: {}, run: null });
+
+export function prove(c, config, { only } = {}) {
+  if (!config.testCommand) throw new SddError('Defina testCommand em sdd/config.json. Veja exemplos por linguagem com: doc prova');
+  const pattern = config.testReport.replace(/\\/g, '/');
+  const reports = () => {
+    // Não usa a lista do Git: o relatório costuma estar no .gitignore.
+    const parts = pattern.split('/');
+    const n = parts.findIndex((x) => /[*?]/.test(x));
+    if (n < 0) return exists(path.join(c.root, pattern)) ? [path.join(c.root, pattern)] : [];
+    const base = path.join(c.root, ...parts.slice(0, n));
+    const found = [];
+    const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) { if (!['node_modules', '.git'].includes(e.name)) walk(f); } else if (glob(pattern, slash(path.relative(c.root, f)))) found.push(f); } };
+    if (exists(base)) walk(base);
+    return found;
+  };
+  const stamp = (f) => { const s = fs.statSync(f); return `${s.mtimeMs}:${s.size}`; };
+  const cache = path.join(c.root, 'sdd', '.cache');
+  if (!exists(path.join(cache, '.gitignore'))) write(path.join(cache, '.gitignore'), '*\n');
+  const before = new Map(reports().map((f) => [f, stamp(f)]));
+  const command = only ? `${config.testCommand} ${only}` : config.testCommand;
+  const r = spawnSync(command, { cwd: c.root, shell: true, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 30 * 60e3 });
+  const tail = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-15).join('\n');
+  if (r.error) throw new SddError(`Falha ao rodar "${command}": ${r.error.message}\n${tail}`);
+  // Só vale relatório escrito agora: um arquivo antigo daria um verde falso.
+  const fresh = reports().filter((f) => before.get(f) !== stamp(f));
+  if (!fresh.length) throw new SddError(`"${command}" terminou (código ${r.status}) sem gerar relatório novo em ${config.testReport}.\n${tail}`);
+  const cases = fresh.flatMap((f) => parseJUnit(read(f)));
+  if (!cases.length) throw new SddError(`Nenhum teste foi executado por "${command}". É normal se o projeto ainda não tem testes.\n${tail}`);
+
+  const seen = new Map();
+  for (const t of cases) for (const id of refsIn(t.full)) seen.set(id, [...(seen.get(id) ?? []), t]);
+  const results = {};
+  for (const [id, ts] of seen) results[id] = ['fail', 'pass', 'skip'].find((s) => ts.some((t) => t.status === s));
+  const ev = loadEvidence(c);
+  const at = now();
+  for (const s of scope(c).reqs.flatMap((q) => q.scenarios)) {
+    if (results[s.id] === 'fail') ev.red[s.id] = { at, scenario: s.hash, message: seen.get(s.id).find((t) => t.status === 'fail').message };
+  }
+  const count = (s) => cases.filter((t) => t.status === s).length;
+  const run = {
+    at, command, code: fingerprint(c.root, config), exit: r.status, pass: count('pass'), fail: count('fail'), skip: count('skip'),
+    failed: cases.filter((t) => t.status === 'fail').map((t) => t.name).slice(0, 20), results,
+  };
+  // Rodada parcial registra o vermelho, mas só a suíte inteira serve de prova final.
+  if (!only) ev.run = run;
+  writeJson(evidenceFile(c), ev);
+  return { run, partial: !!only };
+}
+// Situação da prova de cada cenário. 'run' permite avaliar uma rodada parcial recém-feita.
+export function proof(c, config, run = undefined) {
+  const ev = loadEvidence(c);
+  run ??= ev.run;
+  const { main, reqs, ids } = scope(c);
+  const rows = reqs.flatMap((r) => r.scenarios.map((s) => {
+    const live = main.get(r.id)?.scenarios.find((x) => x.id === s.id);
+    const isNew = ['ADDED', 'MODIFIED'].includes(r.section) && live?.hash !== s.hash;
+    const red = ev.red[s.id]?.scenario === s.hash ? ev.red[s.id] : null;
+    const res = run?.results[s.id];
+    const state = res === 'fail' ? 'failing' : res === 'pass' ? (isNew && !red && !s.manual ? 'nored' : 'proved') : s.manual ? 'manual' : res === 'skip' ? 'skipped' : 'missing';
+    return { id: s.id, req: r.id, title: s.title, state, red };
+  }));
+  const stale = !!ev.run && ev.run.code !== fingerprint(c.root, config);
+  return {
+    configured: !!config.testCommand, run, rows, stale, changed: stale ? changedSince(c.root, config, ev.run.at) : [],
+    regressions: Object.keys(run?.results ?? {}).filter((id) => run.results[id] === 'fail' && !ids.has(id.split('.')[0]) && main.has(id.split('.')[0])),
+    // Bug em requisito que já existia: ao menos um cenário precisa ter sido visto falhando.
+    unreproduced: c.state.track === 'bugfix' && !!rows.length && !rows.some((r) => r.red),
+  };
+}
+
+// ---------- convergência ----------
+export const GAPS = ['ausente', 'parcial', 'contradiz'];
+// Acrescenta uma tarefa que fecha lacuna de requisito já aprovado. Por não ampliar o escopo,
+// mantém a aprovação, e o acréscimo fica registrado em state.json.
+export function converge(c, { ref, gap, title, files, verify }) {
+  if (gateStatus(c, 'tasks') !== 'ok') throw new SddError('As tarefas precisam estar aprovadas para receber convergência.');
+  if (!GAPS.includes(gap)) throw new SddError(`--gap deve ser ${GAPS.join(', ')}. O que a spec não pediu é decisão do usuário, não convergência.`);
+  const one = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
+  if (![title, files, verify].every(one)) throw new SddError('Informe a descrição, --files e --verify.');
+  if (/[[\]]/.test(title)) throw new SddError('A descrição não pode ter colchetes: use --ref para o requisito.');
+  const { reqs, ids } = scope(c);
+  const [id, n] = (ref ?? '').split('.');
+  if (!ids.has(id) || (n && !reqs.find((r) => r.id === id)?.scenarios.some((s) => s.id === ref))) throw new SddError(`${ref ?? '(sem --ref)'} não faz parte desta mudança. Escopo novo precisa entrar no delta e ser aprovado.`);
+  const task = `T${String(Math.max(0, ...c.tasks.tasks.map((t) => Number(t.id.slice(1)))) + 1).padStart(3, '0')}`;
+  const head = '## Convergência';
+  const body = c.tasksText.trimEnd();
+  const text = `${body}\n${maskedLines(body).includes(head) ? '' : `\n${head}\n\n`}- [ ] ${task} [${id}] ${n ? `${ref}: ` : ''}${one(title)} (lacuna: ${gap})\n  - Arquivos: ${one(files)}\n  - Verificar: ${one(verify)}\n`;
+  write(path.join(c.dir, 'tasks.md'), text);
+  const next = loadChange(c.root, c.slug);
+  const a = c.state.approvals.tasks;
+  next.state.approvals.tasks = { ...a, hash: next.hashes.tasks, converged: [...(a.converged ?? []), { at: now(), task, ref, gap }] };
+  next.state.verified = null;
+  saveState(next);
+  return task;
+}
+
+// ---------- memória do código ----------
+// Que requisitos vivos cada arquivo sustenta. Fontes: "Arquivos:" das tarefas (ativas e arquivadas)
+// e a seção "## Código" das specs vivas, para comportamento capturado de código existente.
+export function codeMap(root) {
+  const map = new Map();
+  const add = (p, ids) => { if (!map.has(p)) map.set(p, new Set()); ids.forEach((i) => map.get(p).add(i)); };
+  for (const base of [P.archive(root), P.changes(root)]) {
+    for (const d of dirs(base)) {
+      const f = path.join(base, d, 'tasks.md');
+      if (exists(f)) for (const t of parseTasks(read(f)).tasks) if (t.refs.length) t.paths.forEach((p) => add(p, t.refs));
+    }
+  }
+  const main = mainIndex(root);
+  for (const s of mainSpecs(root)) {
+    let on = false;
+    for (const l of maskedLines(s.raw.join('\n'))) {
+      if (/^## /.test(l)) on = /^## +(C[ÓO]DIGO|CODE)\b/i.test(l);
+      const m = on && l.match(/^\s*[-*] +(.+?): +(.+)$/);
+      if (m) parsePaths(m[1]).forEach((p) => add(p, m[2].match(new RegExp(ID, 'g')) ?? []));
+    }
+  }
+  for (const [p, ids] of map) { for (const i of ids) if (!main.has(i)) ids.delete(i); if (!ids.size) map.delete(p); }
+  return { map, main };
+}
+export function why(root, rel) {
+  const { map, main } = codeMap(root);
+  const ids = new Set();
+  const same = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+  for (const [p, v] of map) if (same(p, rel) || (p.endsWith('/') && same(rel.slice(0, p.length), p)) || (/[*?]/.test(p) && glob(p, rel))) v.forEach((i) => ids.add(i));
+  // IDs citados no próprio arquivo, como fazem os testes, também contam.
+  try {
+    const f = path.join(root, rel);
+    if (fs.statSync(f).size < 2e6) for (const i of [...refsIn(read(f)).map((x) => x.split('.')[0]), ...(read(f).match(new RegExp(`(?<![A-Za-z0-9])${ID}`, 'g')) ?? [])]) if (main.has(i)) ids.add(i);
+  } catch { /* arquivo novo */ }
+  const busy = new Map();
+  for (const s of listChanges(root)) { try { for (const r of loadChange(root, s).deltas.flatMap((d) => d.reqs)) busy.set(r.id, s); } catch { /* mudança inválida não impede a consulta */ } }
+  return [...ids].sort().map((id) => {
+    const r = main.get(id);
+    const rule = r.body.join('\n').trim().split(/\n\s*\n/)[0].replace(/\s+/g, ' ');
+    return { id, title: r.title, cap: r.cap, rule: rule.length > 240 ? `${rule.slice(0, 239)}…` : rule, change: busy.get(id) ?? null };
+  });
 }
 
 // ---------- operações ----------
@@ -459,9 +670,24 @@ export function approve(c, gate) {
 export function markVerified(c, config, { acceptGaps } = {}) {
   const ph = phase(c);
   if (!['verify', 'archive'].includes(ph)) throw new SddError(`A mudança ainda está na fase "${ph}".`);
-  const { missing } = trace(c.root, config, c);
-  if (missing.length && !acceptGaps) throw new SddError(`Cenários sem teste: ${missing.join(', ')}. Escreva os testes, marque o cenário como (manual), ou use --accept-gaps "motivo" com a concordância do usuário.`);
-  c.state.verified = { at: now(), plan: planHash(c), ...(missing.length && { gaps: missing, reason: acceptGaps }) };
+  const p = proof(c, config);
+  const pick = (s) => p.rows.filter((r) => r.state === s).map((r) => r.id);
+  const gaps = [];
+  if (!p.configured) {
+    const all = p.rows.filter((r) => r.state !== 'manual').map((r) => r.id);
+    if (all.length) gaps.push(['sem prova, porque testCommand não está definido em sdd/config.json (veja: doc prova)', all]);
+  } else {
+    if (!p.run) throw new SddError(`Nenhuma prova registrada. Rode: prove ${c.slug}`);
+    if (p.stale) throw new SddError(`O código mudou depois da última prova${p.changed.length ? ` (${p.changed.join(', ')})` : ''}. Rode de novo: prove ${c.slug}`);
+    const failing = pick('failing');
+    if (failing.length) throw new SddError(`Cenários com teste falhando: ${failing.join(', ')}. Isto não pode ser aceito como lacuna.`);
+    gaps.push(['sem teste executado', pick('missing')], ['com teste pulado', pick('skipped')], ['que passaram sem nunca ter falhado', pick('nored')], ['de outras specs, com teste falhando', p.regressions]);
+    if (p.unreproduced) gaps.push(['do bug, que nenhum teste reproduziu', [...new Set(p.rows.map((r) => r.req))]]);
+    if (p.run.exit && !p.run.fail) gaps.push([`: o comando de teste terminou com código ${p.run.exit} sem apontar falha`, ['suíte']]);
+  }
+  const open = gaps.filter(([, ids]) => ids.length);
+  if (open.length && !acceptGaps) throw new SddError(`Falta prova.\n${open.map(([t, ids]) => `  Cenários ${t}: ${ids.join(', ')}`).join('\n')}\nResolva, marque o cenário como (manual), ou use --accept-gaps "motivo" com a concordância do usuário.`);
+  c.state.verified = { at: now(), plan: planHash(c), code: fingerprint(c.root, config), ...(open.length && { gaps: [...new Set(open.flatMap(([, ids]) => ids))], reason: acceptGaps }) };
   saveState(c);
   return c.state.verified;
 }

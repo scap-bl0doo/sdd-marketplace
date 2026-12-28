@@ -3,6 +3,8 @@ name: verify
 description: Verifica se a implementação de uma mudança SDD cumpre cada cenário da spec, com um agente independente e rastreabilidade de testes. Use quando todas as tarefas estiverem concluídas, antes de arquivar.
 argument-hint: "[mudança]"
 allowed-tools:
+  - Skill(sdd:implement)
+  - Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" doc *)
   - Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" status *)
   - Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" status)
   - Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" trace *)
@@ -13,15 +15,21 @@ allowed-tools:
 Mudança: $ARGUMENTS (se vazio, use a que estiver na fase `verify`)
 
 1. Rode `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" status <mudança>`. Se restarem tarefas, volte a `/sdd:implement`.
-2. Rode `trace <mudança>`. Cenário com `FALTA` não tem teste que o cite.
+2. Rode `prove <mudança>`, com a suíte inteira. Os estados estão em `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" doc prova`.
 3. Chame o agente `sdd:verifier` passando **apenas** o nome da mudança. Não diga que está pronto nem o que já testou.
-4. Confira os achados. Para cada problema real, decida a origem:
-   - **código errado:** corrija e verifique de novo o que foi afetado;
-   - **teste fraco ou ausente:** reforce a partir do cenário;
-   - **spec errada:** fale com o usuário e atualize o delta, o que exige nova aprovação.
-5. Cenários `(manual)`: peça ao usuário para conferir, com o passo a passo. Não os dê como verificados por conta própria.
-6. Com tudo cumprido, rode `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" mark-verified <mudança>`. Se o usuário aceitar deixar cenários sem teste, use `--accept-gaps "motivo dele"`.
+4. **Convergência.** Confira os achados do agente e da prova e classifique cada um que proceder:
 
-Relate por cenário o que foi executado e o que ficou sem verificar. "Os testes passam" não basta: diga quais, e o que eles provam. Se o código mudar depois desta etapa, verifique de novo: a CLI detecta mudança na spec e no plano, não no código.
+   | Lacuna | O que fazer |
+   | --- | --- |
+   | `ausente`, `parcial` ou `contradiz` | `converge <mudança> --ref AUTH-001.1 --gap parcial --files "src/a.js" --verify "<comando e resultado>" "<tarefa>"` |
+   | Teste fraco | Também `parcial`: a tarefa é reforçar o teste a partir do cenário |
+   | Spec errada | Fale com o usuário e atualize o delta, o que exige nova aprovação |
+   | Não pedido (código além da spec) | O usuário decide: remover ou especificar |
+
+   Se criou tarefas, mostre-as ao usuário em uma linha cada, execute-as com a skill `sdd:implement` e volte ao passo 2. Na segunda volta em diante, passe ao agente de novo só o nome da mudança. **Depois de três voltas com lacunas, pare** e explique o que não está convergindo.
+5. Cenários `(manual)`: peça ao usuário para conferir, com o passo a passo. Não os dê como verificados por conta própria.
+6. Com tudo cumprido e a prova em dia, rode `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" mark-verified <mudança>`. Se o usuário aceitar deixar lacunas, use `--accept-gaps "motivo dele"`.
+
+Relate por cenário o que foi executado e o que ficou sem verificar. "Os testes passam" não basta: diga quais, e o que eles provam. Se o código mudar depois desta etapa, a prova vence e a mudança volta para a verificação.
 
 Próximo: `/sdd:archive`.

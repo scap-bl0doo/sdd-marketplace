@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import * as L from './lib.mjs';
 
 const TEMPLATES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'templates');
-const GUIDES = { fluxo: 'fluxo.md', specs: 'escrita-de-specs.md' };
+const GUIDES = { fluxo: 'fluxo.md', specs: 'escrita-de-specs.md', prova: 'prova.md' };
 const DOCS = ['proposal', 'bug', 'delta-spec', 'design', 'tasks', 'constitution'];
 const HELP = `Uso: sdd.mjs <comando>
   init [--lang pt-BR] [--guard off|warn|ask|deny]   prepara o projeto atual
@@ -14,14 +14,18 @@ const HELP = `Uso: sdd.mjs <comando>
   validate [mudança] [--until spec|design|tasks]    sem mudança: specs vivas e todas as mudanças
   approve <mudança> <spec|design|tasks|all>         registra a aprovação do usuário
   trace [mudança] [--json]                          cenários x testes (sem mudança: specs vivas)
+  prove <mudança> [--only "<filtro>"]               roda os testes e registra a prova de cada cenário
+  converge <mudança> --ref ABC-001.1 --gap ausente|parcial|contradiz
+           --files "..." --verify "..." "<tarefa>"  cria a tarefa que fecha uma lacuna
+  why [arquivo] [--json]                            requisitos vivos que o arquivo sustenta
   mark-verified <mudança> [--accept-gaps "motivo"]
   archive <mudança> [--dry-run] [--force]           mescla os deltas nas specs vivas
   next-id <PREFIXO>                                 próximo ID livre de requisito
-  doc <fluxo|specs|proposal|bug|delta-spec|design|tasks|constitution>
+  doc <fluxo|specs|prova|proposal|bug|delta-spec|design|tasks|constitution>
                                                     mostra um guia ou template
 Opção global: --root <pasta do projeto>`;
 
-const VALUED = new Set(['lang', 'guard', 'track', 'until', 'accept-gaps', 'root']);
+const VALUED = new Set(['lang', 'guard', 'track', 'until', 'accept-gaps', 'root', 'only', 'ref', 'gap', 'files', 'verify']);
 const BOOL = new Set(['json', 'dry-run', 'force', 'no-delta', 'help']);
 function parse(argv) {
   const pos = [], opt = {};
@@ -39,6 +43,17 @@ function parse(argv) {
 const out = (s) => console.log(s);
 const showIssues = (list) => list.forEach((i) => out(`${i.level === 'error' ? 'ERRO ' : 'AVISO'} ${i.file}:${i.line}  ${i.msg}`));
 const GATE = { ok: 'aprovado', stale: 'VENCIDO (mudou após a aprovação)', none: 'pendente' };
+const PROOF = {
+  proved: 'provado   ', manual: 'manual    ', failing: 'FALHANDO  ', missing: 'SEM TESTE ', skipped: 'PULADO    ', nored: 'SEM FALHA ',
+};
+function showProof(p, partial) {
+  for (const r of p.rows) {
+    if (partial && !(r.id in p.run.results)) continue;
+    out(`${PROOF[r.state]} ${r.id}  ${r.title}${r.state === 'failing' && r.red ? `\n           ${r.red.message}` : ''}`);
+  }
+  if (p.regressions.length) out(`REGRESSÃO em requisitos fora desta mudança: ${p.regressions.join(', ')}`);
+  if (p.rows.some((r) => r.state === 'nored' && (!partial || r.id in p.run.results))) out('SEM FALHA: o teste passou, mas nunca foi visto falhando. Ele pode não provar nada.');
+}
 
 function main() {
   const { pos: [cmd, a, b], opt } = parse(process.argv.slice(2));
@@ -75,6 +90,7 @@ function main() {
         out(`\n${s.slug}  [trilha ${L.TRACKS[s.track].label}]  fase: ${s.phase}`);
         for (const [g, v] of Object.entries(s.gates)) out(`  ${g.padEnd(7)} ${GATE[v]}`);
         if (s.tasks.total) out(`  tarefas ${s.tasks.done}/${s.tasks.total}${s.nextTask ? `, próxima: ${s.nextTask}` : ''}`);
+        if (s.proof?.total) out(`  prova ${!s.proof.configured ? 'indisponível: defina testCommand em sdd/config.json' : !s.proof.ran ? 'ainda não registrada' : `${s.proof.done}/${s.proof.total} cenários${s.proof.stale ? `, VENCIDA (código mudou${s.proof.changed.length ? `: ${s.proof.changed.join(', ')}` : ''})` : ''}`}`);
         out(`  próximo: ${s.next}`);
       }
       return;
@@ -111,7 +127,37 @@ function main() {
       if (opt.json) return out(JSON.stringify(t, null, 2));
       const mark = { test: 'teste ', manual: 'manual', missing: 'FALTA ' };
       for (const r of t.rows) out(`${mark[r.status]} ${r.id}  ${r.title}${r.tasks.length ? `  [${r.tasks.join(', ')}]` : ''}${r.tests.length ? `\n         ${r.tests.join('\n         ')}` : ''}`);
-      return out(`${t.rows.length - t.missing.length}/${t.rows.length} cenários rastreados. Isto prova que o teste cita o cenário, não que ele passa.`);
+      return out(`${t.rows.length - t.missing.length}/${t.rows.length} cenários rastreados. Isto mostra que o teste cita o cenário. Para provar que ele passa: prove <mudança>.`);
+    }
+    case 'prove': {
+      const c = L.loadChange(root, a);
+      const { run, partial } = L.prove(c, config, { only: opt.only });
+      out(`${run.command}\n${run.pass} passaram, ${run.fail} falharam, ${run.skip} pulados${partial ? '  (rodada parcial: não vale como prova final)' : ''}\n`);
+      const p = L.proof(c, config, run);
+      showProof(p, partial);
+      if (partial) { if (!Object.keys(run.results).length) out('Nenhum teste desta rodada cita um cenário no nome.'); return; }
+      if (run.exit && !run.fail) out(`O comando terminou com código ${run.exit} sem apontar falha no relatório. Confira a saída dele.`);
+      if (run.failed.length) out(`Testes falhando: ${run.failed.join('; ')}`);
+      return;
+    }
+    case 'converge': {
+      const c = L.loadChange(root, a);
+      const task = L.converge(c, { ref: opt.ref, gap: opt.gap, files: opt.files, verify: opt.verify, title: b });
+      return out(`${task} acrescentada. A aprovação foi mantida porque o requisito já estava aprovado.\nPróximo: ${L.summary(root, a).next}`);
+    }
+    case 'why': {
+      if (!a) {
+        const { map } = L.codeMap(root);
+        const rows = [...map].sort(([x], [y]) => (x < y ? -1 : 1)).map(([file, ids]) => ({ file, reqs: [...ids].sort(), exists: /[*?]/.test(file) || fs.existsSync(path.join(root, file)) }));
+        if (opt.json) return out(JSON.stringify(rows, null, 2));
+        rows.forEach((r) => out(`${r.file}  ${r.reqs.join(', ')}${r.exists ? '' : '  (NÃO EXISTE MAIS: indique o novo caminho em "## Código" da spec)'}`));
+        return rows.length ? undefined : out('Nenhum arquivo ligado a requisitos vivos ainda.');
+      }
+      const rel = L.slash(path.relative(root, path.resolve(a)));
+      const rows = L.why(root, rel);
+      if (opt.json) return out(JSON.stringify(rows, null, 2));
+      if (!rows.length) return out(`Nenhum requisito vivo ligado a ${rel}. Isso não prova que não exista um.`);
+      return rows.forEach((r) => out(`${r.id} ${r.title} (${r.cap})${r.change ? `  [em alteração: ${r.change}]` : ''}\n  ${r.rule}`));
     }
     case 'mark-verified': {
       const v = L.markVerified(L.loadChange(root, a), config, { acceptGaps: opt['accept-gaps'] });

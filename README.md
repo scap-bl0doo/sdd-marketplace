@@ -60,7 +60,19 @@ Cada cenário tem um ID, e esse ID acompanha a tarefa e o teste.
   <img src="assets/rastreabilidade.png" width="860" alt="O cenário CART-001.6 em spec.md, a tarefa T001 que cita CART-001 em tasks.md e o teste chamado CART-001.6 em cart.test.js.">
 </p>
 
+O plugin roda os testes e registra a **prova**: o cenário falhou antes e passa agora. Teste pulado não conta, e a prova vence se o código mudar.
+
 Ao arquivar, a mudança entra nas **specs vivas**, que descrevem o que o sistema faz hoje.
+
+## O código lembra por que existe
+
+Quando o Claude abre um arquivo que sustenta requisitos já entregues, ele recebe este aviso:
+
+```text
+SDD: src/cart.js sustenta comportamento já especificado:
+- CART-001 Cupom de desconto: QUANDO houver cupom válido, o sistema DEVE descontar o valor do total.
+Preserve essas regras ao editar. Se o pedido quebra alguma, avise o usuário ANTES de editar.
+```
 
 ## Comandos
 
@@ -75,7 +87,7 @@ Ao arquivar, a mudança entra nas **specs vivas**, que descrevem o que o sistema
 | **Construir** | `/sdd:implement` | Executa as tarefas aprovadas |
 | | `/sdd:fix` | Corrige um bug a partir da causa raiz |
 | **Conferir** | `/sdd:review` | Revisa os artefatos com um agente independente |
-| | `/sdd:verify` | Confere cada cenário contra o código |
+| | `/sdd:verify` | Prova cada cenário e fecha as lacunas |
 | | `/sdd:archive` | Atualiza as specs vivas |
 | **Consultar** | `/sdd:status` | Mostra onde cada mudança está |
 | | `/sdd:guide` | Tira dúvidas sobre o método |
@@ -83,7 +95,7 @@ Ao arquivar, a mudança entra nas **specs vivas**, que descrevem o que o sistema
 ## Bom saber
 
 - **O que roda na sua máquina:** hooks e uma CLI em Node, sem dependências externas. O código está em [`plugins/sdd/scripts`](plugins/sdd/scripts).
-- **Limites:** o script confirma que um teste cita o cenário, não que o teste é bom. Veja [o que é e o que não é garantido](plugins/sdd/README.md#o-que-é-garantido-por-script).
+- **Limites:** o script prova que o teste falhou e depois passou, não que ele afirma a coisa certa. Veja [o que é e o que não é garantido](plugins/sdd/README.md#o-que-é-garantido-por-script).
 - **Pesquisa:** as fontes, as críticas ao SDD e a evidência disponível estão em [METODOLOGIA.md](plugins/sdd/docs/METODOLOGIA.md).
 
 ---

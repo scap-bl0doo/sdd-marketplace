@@ -28,6 +28,12 @@ Na dúvida entre duas, use a menor. Dá para refazer como `full` se o design mos
 
 A aprovação guarda o hash do conteúdo. Editar o artefato depois a torna **vencida**, junto com as fases seguintes. Isso é o funcionamento normal, não um erro a contornar: mostre o que mudou e peça nova aprovação. Nunca edite `state.json` à mão.
 
+**Exceção:** `converge` acrescenta tarefa sem vencer a aprovação, porque só fecha lacuna de requisito já aprovado. O acréscimo fica registrado em `state.json`.
+
+## Prova
+
+Cada cenário novo é visto falhando e depois passando, com `prove <mudança>`. A prova vence quando o código muda. Detalhes em `doc prova`.
+
 ## Quando a realidade discorda do plano
 
 A spec manda, mas pode estar errada. Ao descobrir algo durante a implementação:

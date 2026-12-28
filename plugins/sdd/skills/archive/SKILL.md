@@ -6,6 +6,7 @@ allowed-tools:
   - Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" status *)
   - Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" status)
   - Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" validate)
+  - Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" why)
 ---
 
 # Arquivar
@@ -17,5 +18,7 @@ Mudança: $ARGUMENTS (se vazio, use a que estiver na fase `archive`)
 3. Rode `archive <mudança>` e depois `validate`, para conferir as specs resultantes.
 
 **Conflito** significa que outra mudança alterou o mesmo requisito depois da aprovação. Compare as duas versões, atualize o delta com o usuário e peça nova aprovação. `--force` descarta a outra versão: só com pedido explícito.
+
+Se a mudança moveu ou renomeou arquivos, rode `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" why`: ele aponta os caminhos que não existem mais. Registre o novo em "## Código" da spec viva.
 
 Se o repositório usa Git, sugira incluir `sdd/` no mesmo commit ou PR do código, para que spec e implementação andem juntas.

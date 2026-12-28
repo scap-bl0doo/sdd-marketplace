@@ -1,0 +1,20 @@
+# Mudanças
+
+## 0.2.0
+
+### Novo
+
+- **Prova por cenário** (`prove`): roda os testes, lê o relatório JUnit e registra que cada cenário novo falhou antes e passa agora.
+- **Convergência** (`converge`): `/sdd:verify` transforma cada lacuna em tarefa e volta a implementar, até fechar.
+- **Memória do código** (`why`): ao ler ou editar um arquivo, o Claude recebe os requisitos vivos que ele sustenta.
+
+### Corrigido
+
+- Teste pulado, ou ID citado só em comentário, contava como cenário testado.
+- Código alterado depois da verificação podia ser arquivado sem nova conferência.
+
+### Ao atualizar da 0.1
+
+- Defina `testCommand` em `sdd/config.json` (exemplos: `doc prova`). Sem ele, a verificação só passa com `--accept-gaps`.
+- Ponha o ID do cenário no nome do teste. Comentário não basta mais.
+- Mudanças já verificadas e ainda não arquivadas voltam para a verificação.

@@ -6,7 +6,7 @@
     {
       "name": "sdd",
       "source": "./plugins/sdd",
-      "description": "Spec-Driven Development com specs vivas, gates de aprovação e rastreabilidade requisito → tarefa → teste"
+      "description": "Spec-Driven Development com specs vivas, aprovação humana, prova por cenário e memória do código"
     }
   ]
 }

@@ -26,6 +26,7 @@ Relato: $ARGUMENTS
 5. Crie com `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" new <nome-kebab> --track bugfix [--no-delta]` e preencha `bug.md`. Capriche em "O que não pode mudar": é a proteção contra regressão. Havendo delta, siga `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" doc specs`.
 6. Escreva `tasks.md`, seguindo `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" doc tasks`. Em geral bastam três: teste que reproduz o bug e falha, correção, e teste do que não pode mudar.
 7. Rode `validate <mudança>`, peça uma aprovação única conforme o fluxo e rode `approve <mudança> all`.
-8. Siga com a skill `sdd:implement`.
+8. Com o teste citando o ID do cenário, rode `prove <mudança>` antes de corrigir: sem ver o bug falhar, a verificação não passa.
+9. Siga com a skill `sdd:implement`.
 
 Mantenha proporcional: se o `bug.md` ficar mais longo que a correção merece, corte.

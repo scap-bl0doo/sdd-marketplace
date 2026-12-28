@@ -4,6 +4,7 @@
 Formato: - [ ] T001 [P] [ABC-001] Descrição (depende: T000)
 [P]     pode rodar em paralelo: não toca arquivos de outra tarefa aberta
 [INFRA] trabalho de suporte sem requisito próprio
+Arquivos: caminhos reais, separados por vírgula. É deles que sai a memória do código.
 Cada tarefa cabe numa revisão curta e termina com algo verificável.
 -->
 
