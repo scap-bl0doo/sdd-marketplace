@@ -22,7 +22,7 @@ Na dúvida entre duas, use a menor. Dá para refazer como `full` se o design mos
 
 ## Refatoração
 
-Mudança com `--no-delta` não altera a spec, mas precisa de uma: ao menos uma tarefa cita o requisito vivo que o código sustenta. Sem isso não haveria cenário a provar, e a verificação passaria sem conferir nada.
+Mudança com `--no-delta` não altera a spec, mas precisa de uma: ao menos uma tarefa cita o requisito vivo que o código sustenta. Sem isso não haveria cenário a provar, e a verificação passaria mesmo que nenhum teste cobrisse o código alterado.
 
 1. A área não tem spec? `/sdd:capture <capacidade>` registra o comportamento atual.
 2. `new <mudança> --track quick --no-delta`, com tarefas que citam os IDs vivos. Suporte continua sendo `[INFRA]`.
@@ -41,7 +41,7 @@ A aprovação guarda o hash do conteúdo. Editar o artefato depois a torna **ven
 
 ## Prova
 
-Cada cenário novo é visto falhando e depois passando, com `prove <mudança>`. A prova vence quando o código muda. Detalhes em `doc prova`.
+Cada cenário novo é visto falhando e depois passando, com `prove <mudança>`. A prova vence quando o código muda, e nenhum teste da suíte pode estar falhando para verificar ou arquivar. Detalhes em `doc prova`.
 
 ## Quando a realidade discorda do plano
 

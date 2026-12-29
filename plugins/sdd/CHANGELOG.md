@@ -5,6 +5,11 @@
 ### Corrigido
 
 - Refatorar uma área sem spec travava na aprovação: a skill mandava usar `--no-delta`, e a CLI exigia citar um requisito que não existia. O caminho agora está documentado (`/sdd:capture` antes, depois `--no-delta` citando os IDs capturados), e a mensagem de erro aponta para ele.
+- Teste falhando sem ID de cenário no nome aparecia em `prove`, mas não impedia `mark-verified` nem `archive`. Agora qualquer teste falhando na última prova impede os dois.
+
+### Mudou
+
+- `--accept-gaps` não aceita mais teste falhando em requisito de outra mudança. Mudança verificada assim e ainda não arquivada volta para a verificação.
 
 ## 0.2.0
 

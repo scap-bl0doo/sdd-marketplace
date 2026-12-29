@@ -66,7 +66,7 @@ Estas regras ficam em `scripts/`, sem depender do julgamento do modelo:
 - **Gates:** nada é aprovado com dúvida em aberto, requisito sem cenário, tarefa sem verificação ou requisito sem tarefa.
 - **Aprovações com hash:** editar um artefato aprovado vence a aprovação dele e das fases seguintes.
 - **Prova por cenário:** cada cenário novo é visto falhando e depois passando. Teste pulado, ausente ou que nunca falhou não conta. Se o código mudar, a prova vence.
-- **Regressão:** teste falhando em requisito de outra mudança impede a verificação.
+- **Suíte verde:** qualquer teste falhando na última prova impede verificar e arquivar, mesmo que o nome dele não cite um cenário.
 - **Memória do código:** ao ler ou editar um arquivo, o Claude recebe os requisitos vivos que ele sustenta.
 - **Rastreabilidade:** requisito → tarefa → teste, pelo ID do cenário (`AUTH-001.1`, ou `AUTH_001_1` em nomes de função).
 - **Conflitos:** duas mudanças no mesmo requisito não se sobrescrevem em silêncio.
@@ -76,7 +76,7 @@ Estas regras ficam em `scripts/`, sem depender do julgamento do modelo:
 - A prova mostra que o teste falhou e depois passou, não que ele afirma a coisa certa. Isso cabe ao agente `verifier` e a você.
 - A memória conhece os arquivos listados nas tarefas, na seção "Código" das specs e os que citam IDs. Arquivo renomeado perde a ligação até ser registrado de novo; `why` mostra quais.
 - A memória é um aviso, não um bloqueio. Quem impede a quebra de seguir adiante é a prova.
-- Lacunas podem ser aceitas com um motivo, que fica registrado. Teste falhando em cenário da própria mudança, não.
+- Lacunas podem ser aceitas com um motivo, que fica registrado. Teste falhando, não.
 - `approve` é executado pelo Claude depois do seu "sim". O script não tem como provar que você respondeu.
 - A guarda e a memória só veem as ferramentas de leitura e edição. Arquivo lido ou alterado por comando de shell passa sem aviso.
 
