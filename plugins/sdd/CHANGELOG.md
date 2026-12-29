@@ -1,5 +1,15 @@
 # Mudanças
 
+## Não lançado
+
+### Corrigido
+
+- Teste falhando sem ID de cenário no nome aparecia em `prove`, mas não impedia `mark-verified` nem `archive`. Agora qualquer teste falhando na última prova impede os dois.
+
+### Mudou
+
+- `--accept-gaps` não aceita mais teste falhando em requisito de outra mudança. Mudança verificada assim e ainda não arquivada volta para a verificação.
+
 ## 0.2.0
 
 ### Novo
