@@ -56,6 +56,7 @@ test('MODIFIED só exige vermelho do cenário que mudou, e regressão alheia blo
   assert.match(o, /SEM FALHA +AUTH-001\.2/);
   assert.match(o, /REGRESSÃO.*AUTH-002\.1/);
   p.fail(/outras specs, com teste falhando: AUTH-002\.1/, 'mark-verified', 'x');
+  p.fail(/não pode ser aceito como lacuna/, 'mark-verified', 'x', '--accept-gaps', 'motivo');
 });
 
 test('prove: parcial não vale como final; relatório velho, vazio ou ausente é recusado', () => {
@@ -104,4 +105,23 @@ test('convergência acrescenta tarefa sem vencer a aprovação e recusa escopo n
   // Edição à mão continua vencendo a aprovação.
   p.put('sdd/changes/x/tasks.md', p.get('sdd/changes/x/tasks.md') + '\n' + TASK('AUTH-001', '009'));
   assert.match(p.ok('status', 'x'), /tasks +VENCIDO/);
+});
+
+test('teste falhando sem ID de cenário impede verificar e arquivar, mesmo com --accept-gaps', () => {
+  const p = project();
+  change(p, 'x', PURPOSE + '## ADDED\n\n' + req('AUTH-001'), TASK('AUTH-001'));
+  deliver(p, 'x');
+  p.prove('x', { 'AUTH-001.1': 'fail' });
+  assert.match(p.prove('x', { 'AUTH-001.1': 'pass', 'soma sem id': 'fail' }), /provado +AUTH-001\.1[\s\S]*Testes falhando: soma sem id/);
+  p.fail(/1 teste falhando[\s\S]*soma sem id[\s\S]*prove x/, 'mark-verified', 'x');
+  p.fail(/não pode ser aceito como lacuna/, 'mark-verified', 'x', '--accept-gaps', 'depois eu vejo');
+  assert.match(p.ok('status', 'x'), /fase: verify[\s\S]*1 teste falhando/);
+  p.prove('x', { 'AUTH-001.1': 'pass', 'soma sem id': 'pass' });
+  p.ok('mark-verified', 'x');
+  // A suíte pode quebrar depois da verificação sem o código mudar: dependência, dado externo, teste instável.
+  p.prove('x', { 'AUTH-001.1': 'pass', 'soma sem id': 'fail' });
+  assert.match(p.ok('status', 'x'), /fase: verify/);
+  p.fail(/1 teste falhando[\s\S]*soma sem id/, 'archive', 'x');
+  p.prove('x', { 'AUTH-001.1': 'pass', 'soma sem id': 'pass' });
+  p.ok('archive', 'x');
 });

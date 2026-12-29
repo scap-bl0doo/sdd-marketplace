@@ -243,8 +243,12 @@ const planHash = (c) => chain(c, 'tasks');
 export function phase(c) {
   for (const g of c.track.gates) if (gateStatus(c, g) !== 'ok') return g;
   if (c.tasks.tasks.some((t) => !t.done)) return 'implement';
+  if (c.state.verified?.plan !== planHash(c)) return 'verify';
+  const config = loadConfig(c.root);
+  // Rodar prove de novo pode revelar falha sem o código mudar: dependência, dado externo, teste instável.
+  if (failingRun(c, config)) return 'verify';
   // A impressão do código é cara, então só é calculada quando o resto já confere.
-  return c.state.verified?.plan === planHash(c) && c.state.verified.code === fingerprint(c.root, loadConfig(c.root)) ? 'archive' : 'verify';
+  return c.state.verified.code === fingerprint(c.root, config) ? 'archive' : 'verify';
 }
 const NEXT = {
   spec: (s) => `/sdd:specify ${s}`, design: (s) => `/sdd:design ${s}`, tasks: (s) => `/sdd:tasks ${s}`,
@@ -259,7 +263,7 @@ export function summary(root, slug) {
   const pr = ['implement', 'verify'].includes(ph) ? proof(c, loadConfig(root)) : null;
   return {
     slug, track: c.state.track, phase: ph,
-    proof: pr && { configured: pr.configured, ran: !!pr.run, stale: pr.stale, changed: pr.changed, done: pr.rows.filter((r) => ['proved', 'manual'].includes(r.state)).length, total: pr.rows.length },
+    proof: pr && { configured: pr.configured, ran: !!pr.run, stale: pr.stale, changed: pr.changed, failed: pr.run?.fail ?? 0, done: pr.rows.filter((r) => ['proved', 'manual'].includes(r.state)).length, total: pr.rows.length },
     gates: Object.fromEntries(c.track.gates.map((g) => [g, gateStatus(c, g)])),
     tasks: { done: t.filter((x) => x.done).length, total: t.length },
     nextTask: ph === 'implement' ? t.find((x) => !x.done && x.deps.every((d) => t.find((y) => y.id === d)?.done))?.id ?? null : null,
@@ -494,6 +498,21 @@ function changedSince(root, config, at) {
 }
 const evidenceFile = (c) => path.join(c.dir, 'evidence.json');
 const loadEvidence = (c) => (exists(evidenceFile(c)) ? readJson(evidenceFile(c)) : { schema: 1, red: {}, run: null });
+// Última rodada completa, se algum teste falhou nela, cite ele um cenário ou não.
+const failingRun = (c, config) => { const { run } = loadEvidence(c); return config.testCommand && run?.fail ? run : null; };
+export const failCount = (n) => `${n} ${n === 1 ? 'teste falhando' : 'testes falhando'}`;
+function failingError(c, config, run) {
+  const p = proof(c, config, run);
+  const own = p.rows.filter((r) => r.state === 'failing').map((r) => r.id);
+  const more = run.fail - run.failed.length;
+  return new SddError([
+    `A última prova tem ${failCount(run.fail)}. Isto não pode ser aceito como lacuna.`,
+    ...(own.length ? [`  Cenários com teste falhando: ${own.join(', ')}`] : []),
+    ...(p.regressions.length ? [`  Cenários de outras specs, com teste falhando: ${p.regressions.join(', ')}`] : []),
+    `  Testes: ${run.failed.join('; ')}${more > 0 ? ` e mais ${more}` : ''}`,
+    `Corrija e rode de novo: prove ${c.slug}`,
+  ].join('\n'));
+}
 
 export function prove(c, config, { only } = {}) {
   if (!config.testCommand) throw new SddError('Defina testCommand em sdd/config.json. Veja exemplos por linguagem com: doc prova');
@@ -693,11 +712,10 @@ export function markVerified(c, config, { acceptGaps } = {}) {
   } else {
     if (!p.run) throw new SddError(`Nenhuma prova registrada. Rode: prove ${c.slug}`);
     if (p.stale) throw new SddError(`O código mudou depois da última prova${p.changed.length ? ` (${p.changed.join(', ')})` : ''}. Rode de novo: prove ${c.slug}`);
-    const failing = pick('failing');
-    if (failing.length) throw new SddError(`Cenários com teste falhando: ${failing.join(', ')}. Isto não pode ser aceito como lacuna.`);
-    gaps.push(['sem teste executado', pick('missing')], ['com teste pulado', pick('skipped')], ['que passaram sem nunca ter falhado', pick('nored')], ['de outras specs, com teste falhando', p.regressions]);
+    if (p.run.fail) throw failingError(c, config, p.run);
+    gaps.push(['sem teste executado', pick('missing')], ['com teste pulado', pick('skipped')], ['que passaram sem nunca ter falhado', pick('nored')]);
     if (p.unreproduced) gaps.push(['do bug, que nenhum teste reproduziu', [...new Set(p.rows.map((r) => r.req))]]);
-    if (p.run.exit && !p.run.fail) gaps.push([`: o comando de teste terminou com código ${p.run.exit} sem apontar falha`, [words(c.root).suite]]);
+    if (p.run.exit) gaps.push([`: o comando de teste terminou com código ${p.run.exit} sem apontar falha`, [words(c.root).suite]]);
   }
   const open = gaps.filter(([, ids]) => ids.length);
   if (open.length && !acceptGaps) throw new SddError(`Falta prova.\n${open.map(([t, ids]) => `  Cenários ${t}: ${ids.join(', ')}`).join('\n')}\nResolva, marque o cenário como (manual), ou use --accept-gaps "motivo" com a concordância do usuário.`);
@@ -707,6 +725,9 @@ export function markVerified(c, config, { acceptGaps } = {}) {
 }
 export function archive(c, { dryRun = false, force = false } = {}) {
   const ph = phase(c);
+  const config = loadConfig(c.root);
+  const failing = ph === 'verify' && failingRun(c, config);
+  if (failing) throw failingError(c, config, failing);
   if (ph !== 'archive') throw new SddError(`Só dá para arquivar depois de verificar. Fase atual: "${ph}".`);
   const errors = validateChange(c).filter((i) => i.level === 'error');
   if (errors.length) throw Object.assign(new SddError('A mudança tem erros de validação.'), { issues: errors });

@@ -22,6 +22,7 @@ Mudança: $ARGUMENTS (se vazio, use a que estiver na fase `verify`)
    | Lacuna | O que fazer |
    | --- | --- |
    | `ausente`, `parcial` ou `contradiz` | `converge <mudança> --ref AUTH-001.1 --gap parcial --files "src/a.js" --verify "<comando e resultado>" "<tarefa>"` |
+   | Teste falhando sem ID de cenário | Descubra a causa. Se esta mudança quebrou, corrija. Se já falhava antes, mostre ao usuário e combine o que fazer. Não pule nem apague o teste para liberar |
    | Teste fraco | Também `parcial`: a tarefa é reforçar o teste a partir do cenário |
    | Spec errada | Fale com o usuário e atualize o delta, o que exige nova aprovação |
    | Não pedido (código além da spec) | O usuário decide: remover ou especificar |
@@ -30,7 +31,7 @@ Mudança: $ARGUMENTS (se vazio, use a que estiver na fase `verify`)
 
    Se criou tarefas, mostre-as ao usuário em uma linha cada, execute-as com a skill `sdd:implement` e volte ao passo 2. Na segunda volta em diante, passe ao agente de novo só o nome da mudança. **Depois de três voltas com lacunas, pare** e explique o que não está convergindo.
 5. Cenários `(manual)`: peça ao usuário para conferir, com o passo a passo. Não os dê como verificados por conta própria.
-6. Com tudo cumprido e a prova em dia, rode `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" mark-verified <mudança>`. Se o usuário aceitar deixar lacunas, use `--accept-gaps "motivo dele"`.
+6. Com tudo cumprido e a prova em dia, rode `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" mark-verified <mudança>`. Se o usuário aceitar deixar lacunas, use `--accept-gaps "motivo dele"`. Teste falhando não é lacuna: bloqueia sempre, cite ele um cenário ou não.
 
 Relate por cenário o que foi executado e o que ficou sem verificar. "Os testes passam" não basta: diga quais, e o que eles provam. Se o código mudar depois desta etapa, a prova vence e a mudança volta para a verificação.
 
