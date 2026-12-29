@@ -96,3 +96,37 @@ test('bugfix sem delta cita requisito existente', () => {
   p.ok('mark-verified', 'bug');
   p.ok('archive', 'bug');
 });
+
+test('refatoração em área sem spec: captura, cita o requisito e prova que nada mudou', () => {
+  const p = project();
+  p.ok('new', 'refatora', '--track', 'quick', '--no-delta');
+  p.put('sdd/changes/refatora/proposal.md', '# Refatorar\n\n## Problema\n\nCódigo repetido.\n');
+  p.put('sdd/changes/refatora/tasks.md', TASK('INFRA'));
+  // Sem requisito citado não há cenário a provar. O erro precisa dizer como sair daqui.
+  p.fail(/ao menos uma tarefa deve citar[^\n]*\/sdd:capture/, 'approve', 'refatora', 'all');
+
+  // O que /sdd:capture produz: o comportamento atual, direto na spec viva.
+  const live = `# Auth\n\n${PURPOSE}## Requisitos\n\n${req('AUTH-001')}\n## Código\n\n- \`src/a.js\`: AUTH-001\n`;
+  p.put('sdd/specs/auth/spec.md', live);
+  assert.match(p.ok('validate'), /^0 erro/);
+  p.put('sdd/changes/refatora/tasks.md', TASK('INFRA') + TASK('AUTH-001', '002'));
+  deliver(p, 'refatora');
+
+  p.prove('refatora', { 'AUTH-001.1 ok': 'fail' });
+  p.fail(/falhando: AUTH-001\.1/, 'mark-verified', 'refatora', '--accept-gaps', 'x');
+  p.prove('refatora', { 'AUTH-001.1 ok': 'pass' });
+  p.ok('mark-verified', 'refatora');
+  p.ok('archive', 'refatora');
+  assert.equal(p.get('sdd/specs/auth/spec.md'), live);
+});
+
+test('refatoração não exige ver o cenário capturado falhando', () => {
+  const p = project();
+  p.put('sdd/specs/auth/spec.md', `# Auth\n\n${PURPOSE}## Requisitos\n\n${req('AUTH-001')}`);
+  p.ok('new', 'refatora', '--track', 'quick', '--no-delta');
+  p.put('sdd/changes/refatora/proposal.md', '# Refatorar\n\n## Problema\n\nCódigo repetido.\n');
+  p.put('sdd/changes/refatora/tasks.md', TASK('AUTH-001'));
+  deliver(p, 'refatora');
+  assert.match(p.prove('refatora', { 'AUTH-001.1 ok': 'pass' }), /provado +AUTH-001\.1/);
+  p.ok('mark-verified', 'refatora');
+});

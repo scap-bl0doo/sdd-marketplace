@@ -22,7 +22,7 @@ Alvo: $ARGUMENTS (se vazio, use a mudança na fase `implement`)
 Para cada tarefa, na ordem e respeitando dependências:
 
 1. Releia os cenários dos requisitos citados.
-2. Em tarefa de teste, escreva a asserção a partir do **cenário**, não do código, e ponha o ID no **nome** do teste: `AUTH-001.1`, ou `AUTH_001_1` onde ponto e hífen não são permitidos. Rode `prove <mudança>` (ou `--only "<filtro>"`) **antes** de implementar: o cenário precisa aparecer como FALHANDO, pelo motivo certo. Esse registro é a metade da prova que não dá para obter depois.
+2. Em tarefa de teste, escreva a asserção a partir do **cenário**, não do código, e ponha o ID no **nome** do teste: `AUTH-001.1`, ou `AUTH_001_1` onde ponto e hífen não são permitidos. Rode `prove <mudança>` (ou `--only "<filtro>"`) **antes** de implementar: o cenário precisa aparecer como FALHANDO, pelo motivo certo. Esse registro é a metade da prova que não dá para obter depois. Exceção: em refatoração (sem delta, fora da trilha `bugfix`), o teste precisa **passar** antes de você mexer no código, e continuar passando depois.
 3. Implemente o necessário para a tarefa, seguindo os padrões do projeto. Nada além dela: melhorias vizinhas viram sugestão ao final. Ao editar um arquivo que já sustenta requisitos, o plugin mostra quais: preserve-os.
 4. Execute o `Verificar:` da tarefa e leia a saída.
 5. Só com a verificação passando, troque `- [ ]` por `- [x]`. Marcar não invalida a aprovação.

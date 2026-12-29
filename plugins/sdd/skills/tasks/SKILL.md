@@ -7,6 +7,7 @@ allowed-tools:
   - Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" status *)
   - Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" status)
   - Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" validate *)
+  - Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" trace *)
 ---
 
 # Planejar tarefas
@@ -18,6 +19,7 @@ Mudança: $ARGUMENTS (se vazio, use a que estiver nesta fase)
 3. Escreva `tasks.md` a partir de `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" doc tasks`:
    - Organize por fatias que funcionam de ponta a ponta, não por camada. A primeira fatia entrega o cenário mais importante.
    - Em cada fatia, o teste que falha vem antes da implementação, salvo se a constituição disser outra coisa.
+   - Em refatoração (`--no-delta`, fora da trilha `bugfix`), as tarefas citam os requisitos vivos a preservar. Cenário sem teste (`trace`) ganha um **antes** da refatoração, que já passa com o código atual. Se a área não tem spec, volte a `/sdd:capture`.
    - Toda tarefa cita requisitos (`[AUTH-001]`) ou é `[INFRA]`.
    - `Arquivos:` traz caminhos reais. `Verificar:` traz um comando com o resultado esperado, que falharia se a tarefa estivesse errada.
    - Inclua uma tarefa que exercite os componentes **juntos** sempre que houver integração.
