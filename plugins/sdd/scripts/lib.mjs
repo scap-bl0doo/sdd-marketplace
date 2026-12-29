@@ -386,7 +386,7 @@ export function validateChange(c, upto = 'tasks') {
       }
       const covered = new Set(tasks.flatMap((t) => t.refs));
       for (const r of deltaReqs) if (!covered.has(r.id)) add('error', f, 1, `${r.id} (${r.section}) não tem nenhuma tarefa.`);
-      if (!deltaReqs.length && !covered.size && tasks.length) add('error', f, 1, 'Mudança sem delta: ao menos uma tarefa deve citar o requisito existente afetado.');
+      if (!deltaReqs.length && !covered.size && tasks.length) add('error', f, 1, 'Mudança sem delta: ao menos uma tarefa deve citar o requisito existente afetado. Se a área ainda não tem spec, registre o comportamento atual com /sdd:capture e cite o ID capturado.');
     }
   }
   return issues;
