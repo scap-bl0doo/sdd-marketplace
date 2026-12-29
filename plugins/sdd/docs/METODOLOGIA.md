@@ -1,6 +1,6 @@
 # SDD: o que a pesquisa mostrou e como o plugin responde
 
-Pesquisa feita em 28/12/2026 e conferida contra as fontes em 29/12/2026. O sinal ◐ marca afirmações que dependem de um trecho que não pôde ser lido no original, só num resumo automático da página. O que foi lido de cada fonte está em [Como cada fonte foi lida](#como-cada-fonte-foi-lida).
+Pesquisa feita em 28/12/2026 e conferida contra as fontes em 29/12/2026. Os quatro estudos usados como evidência foram lidos por completo. O que foi lido de cada fonte está em [Como cada fonte foi lida](#como-cada-fonte-foi-lida).
 
 ## O que é
 
@@ -42,9 +42,9 @@ O [Technology Radar da Thoughtworks](https://www.thoughtworks.com/radar/tools/op
 
 A evidência é promissora, mas ainda pequena. Não há base para prometer ganho de produtividade.
 
-- [Estudo de fluxo com gates](https://arxiv.org/html/2611.05094v1): nos quatro projetos com relatórios do revisor, 15 de 20 artefatos tiveram ao menos um achado bloqueante na primeira revisão. O estudo cobre 9 features em 7 projetos, sem grupo de controle, todas conduzidas pelos próprios autores. O revisor é um modelo, e os achados foram contados, não confirmados como defeitos ◐. **Aqui:** revisor em contexto limpo, sem receber opinião de quem escreveu, e no máximo uma segunda revisão, só se houve bloqueantes. Esse limite é escolha nossa, para conter custo: no estudo, 6 novas revisões acharam bloqueantes mesmo depois de um relatório sem nenhum.
-- [SpecBench](https://arxiv.org/html/2612.13254v1): das 611 execuções que passaram em 95% ou mais dos testes ocultos do benchmark, 84,9% ainda deixaram ao menos uma capacidade sem entregar ◐. A régua é rígida: basta um teste falhar para a capacidade não contar. Os autores observam que o agente para quando passam os testes que ele mesmo escreveu, ainda que o código esteja errado, e que as falhas se concentram onde componentes se encontram. **Aqui:** o verificador parte da spec antes de ler os testes, e design e tarefas tratam integração explicitamente.
-- [Specification Before Generation](https://arxiv.org/abs/2609.23270): um preâmbulo de regras reduziu de 148 para 23 as violações dessas mesmas regras, em 250 pares de execuções com e sem ele. Em contagens mais rígidas, feitas depois, o efeito encolhe: de 87 para 23, de 56 para 22 e, na mais rígida, de 29 para 22, sem significância estatística. São achados de verificadores automáticos, não prova de que o código está correto. **Aqui:** as regras críticas são checadas por script, não só pedidas em texto.
+- [Estudo de fluxo com gates](https://arxiv.org/html/2611.05094v1): nos quatro projetos com relatórios do revisor, 15 de 20 artefatos tiveram ao menos um achado bloqueante na primeira revisão. O estudo cobre 9 features em 7 projetos, sem grupo de controle, todas conduzidas pelos próprios autores. O revisor é um modelo, e os achados foram contados, não confirmados como defeitos. **Aqui:** revisor em contexto limpo, sem receber opinião de quem escreveu, e no máximo uma segunda revisão, só se houve bloqueantes. Esse limite é escolha nossa, para conter custo: no estudo, 6 de 30 novas revisões acharam bloqueantes mesmo depois de um relatório sem nenhum. Como o artefato mudou entre elas, não dá para saber o que a revisão anterior deixou passar.
+- [SpecBench](https://arxiv.org/html/2612.13254v1): das 611 execuções que passaram em 95% ou mais dos testes ocultos do benchmark, 84,9% ainda deixaram ao menos uma capacidade sem entregar. A régua é rígida: basta um teste falhar para a capacidade não contar. Os autores observam que o agente para quando passam os testes que ele mesmo escreveu, ainda que o código esteja errado, e que as falhas se concentram onde componentes se encontram. **Aqui:** o verificador parte da spec antes de ler os testes, e design e tarefas tratam integração explicitamente.
+- [Specification Before Generation](https://arxiv.org/abs/2609.23270): um preâmbulo de regras reduziu de 148 para 23 as violações dessas mesmas regras, em 250 pares de execuções com e sem ele. Em contagens mais rígidas, feitas depois, o efeito encolhe: de 87 para 23, de 56 para 22 e, na mais rígida, de 29 para 22, sem significância estatística. São achados de verificadores automáticos: o estudo não mediu se o código funciona e cita outro, do mesmo autor, em que os testes ocultos aprovados caíram de 98,2% para 90,9% com essas regras num arquivo do repositório. **Aqui:** as regras críticas são checadas por script, não só pedidas em texto.
 - [Spec Kit Agents](https://arxiv.org/abs/2604.05278): acrescentar contexto do repositório e validação automática às etapas do fluxo subiu a nota de um modelo juiz de 3,51 para 3,66, numa escala de 1 a 5 (os "3%" do resumo são 0,15 sobre a nota máxima). O ganho não vem só do contexto: sozinho, ele levou a nota a 3,53, e só a validação, a 3,57. Na pequena avaliação humana do mesmo estudo, com 60 votos, a versão sem esse acréscimo foi preferida por 19 a 8, com 33 empates. Ganho modesto e não confirmado por pessoas.
 
 ## Quando não usar
@@ -55,13 +55,13 @@ Protótipo descartável, exploração para aprender, projeto pessoal curto e mud
 
 | Fonte | Leitura | Resultado da conferência |
 | --- | --- | --- |
-| Estudo de fluxo com gates | **Parcial:** original até a seção 4; o restante só em resumo automático | Números confirmados no original; faltava dizer que os 20 artefatos vêm de quatro projetos. Que os achados não foram validados como defeitos ◐ só aparece no resumo |
-| SpecBench | **Parcial:** original até o início da seção 3; o restante só em resumo automático | 611 execuções e 84,9% ◐ **não confirmados no original**. Testes do próprio agente e falhas de integração confirmados |
-| Specification Before Generation | **Parcial:** original até o início da seção V; o restante só em resumo automático | Todos os números citados confirmados no original |
+| Estudo de fluxo com gates | Texto completo | Números confirmados; faltava dizer que os 20 artefatos vêm de quatro projetos |
+| SpecBench | Corpo do artigo completo e apêndice com a tabela dos 84,9% | Confirmado: 519 de 611 execuções. Faltava dizer que os testes são os ocultos do benchmark |
+| Specification Before Generation | Texto completo | Números confirmados; entraram os das contagens mais rígidas |
 | Spec Kit Agents | Texto completo | Corrigido: os 3% são da nota máxima, e o ganho não vem só do contexto |
 | Technology Radar (OpenSpec) | Texto completo | Confirmado |
 | Böckeler | Texto completo | Confirmado |
-| Piskala | **Parcial:** original até a seção IX; o restante só em resumo automático | Confirmado no original. "Mudança óbvia", em [Quando não usar](#quando-não-usar), é critério nosso |
+| Piskala | Texto completo | Confirmado. "Mudança óbvia", em [Quando não usar](#quando-não-usar), é critério nosso |
 | Scrum.org | Texto completo | Corrigido: o texto critica tentar responder tudo de antemão, não "congelar" a spec |
 | Spec Kit | README, `spec-driven.md`, guia rápido e modelos de `clarify` e `tasks` | Confirmado |
 | Kiro | Páginas de specs, de features e de bugs | Confirmado |
