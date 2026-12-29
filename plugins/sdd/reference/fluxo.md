@@ -11,6 +11,7 @@ CLI: `node "<raiz do plugin>/scripts/sdd.mjs" <comando>`. Rode com `help` para v
 | Mudança pequena, uma capacidade, sem decisão técnica difícil | `quick` |
 | Várias capacidades, dados ou contratos, segurança, dinheiro, migração, ou mais de um caminho técnico viável | `full` |
 | Comportamento errado | `bugfix` |
+| Refatoração que não muda comportamento e merece revisão | `quick` ou `full`, com `--no-delta` |
 
 Na dúvida entre duas, use a menor. Dá para refazer como `full` se o design mostrar que era maior.
 
@@ -18,6 +19,14 @@ Na dúvida entre duas, use a menor. Dá para refazer como `full` se o design mos
 
 - `full`: spec → design → tasks → implementar → verificar → arquivar, com aprovação em cada uma das três primeiras
 - `quick` e `bugfix`: spec e tasks escritas juntas, com uma única aprovação (`approve <mudança> all`)
+
+## Refatoração
+
+Mudança com `--no-delta` não altera a spec, mas precisa de uma: ao menos uma tarefa cita o requisito vivo que o código sustenta. Sem isso não haveria cenário a provar, e a verificação passaria sem conferir nada.
+
+1. A área não tem spec? `/sdd:capture <capacidade>` registra o comportamento atual.
+2. `new <mudança> --track quick --no-delta`, com tarefas que citam os IDs vivos. Suporte continua sendo `[INFRA]`.
+3. Os cenários citados precisam passar antes e depois. Não precisam ser vistos falhando, porque não são novos.
 
 ## Aprovação
 
