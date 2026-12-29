@@ -1,6 +1,6 @@
 # Mudanças
 
-## Não lançado
+## 0.3.0
 
 ### Corrigido
 
@@ -11,6 +11,11 @@
 ### Mudou
 
 - `--accept-gaps` não aceita mais teste falhando em requisito de outra mudança. Mudança verificada assim e ainda não arquivada volta para a verificação.
+- `converge --gap` aceita também os nomes em inglês: `missing`, `partial` e `contradicts`.
+
+### Ao atualizar da 0.2
+
+- Projeto com `language: en` que já existe: os arquivos em português ficam como estão e continuam válidos. Só o que for criado daqui em diante sai em inglês.
 
 ## 0.2.0
 
