@@ -84,7 +84,7 @@ Estas regras ficam em `scripts/`, sem depender do julgamento do modelo:
 
 | Campo | Valores |
 | --- | --- |
-| `language` | Idioma dos artefatos (`pt-BR`, `en`...) |
+| `language` | Idioma dos artefatos: `pt-BR` (padrão) ou `en`. Define os modelos e os títulos gravados pelo script. Em outro idioma, eles saem em português. As mensagens da CLI são sempre em português |
 | `guard` | Ao editar código sem tarefas aprovadas: `warn` avisa uma vez por sessão (padrão), `ask` pede confirmação, `deny` bloqueia, `off` desliga |
 | `guardIgnore` | Globs que a guarda ignora. Testes são sempre livres |
 | `testCommand` | Comando que roda a suíte e gera um relatório JUnit XML. Necessário para a prova ([exemplos](reference/prova.md)) |
@@ -92,7 +92,7 @@ Estas regras ficam em `scripts/`, sem depender do julgamento do modelo:
 | `memory` | `true` (padrão) mostra os requisitos ao ler ou editar um arquivo; `false` desliga |
 | `testPathRegex` | Como reconhecer arquivos de teste no seu projeto |
 
-Para usar modelos próprios, copie um arquivo de `templates/` para `sdd/templates/` e edite.
+Para usar modelos próprios, copie um arquivo de `templates/` (ou `templates/en/`) para `sdd/templates/` e edite.
 
 Para reduzir pedidos de permissão, adicione ao `settings.json`:
 

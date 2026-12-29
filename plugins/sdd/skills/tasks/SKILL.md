@@ -21,7 +21,7 @@ Mudança: $ARGUMENTS (se vazio, use a que estiver nesta fase)
    - Em cada fatia, o teste que falha vem antes da implementação, salvo se a constituição disser outra coisa.
    - Em refatoração (`--no-delta`, fora da trilha `bugfix`), as tarefas citam os requisitos vivos a preservar. Cenário sem teste (`trace`) ganha um **antes** da refatoração, que já passa com o código atual. Se a área não tem spec, volte a `/sdd:capture`.
    - Toda tarefa cita requisitos (`[AUTH-001]`) ou é `[INFRA]`.
-   - `Arquivos:` traz caminhos reais. `Verificar:` traz um comando com o resultado esperado, que falharia se a tarefa estivesse errada.
+   - `Arquivos:` (`Files:` em inglês) traz caminhos reais. `Verificar:` (`Verify:`) traz um comando com o resultado esperado, que falharia se a tarefa estivesse errada.
    - Inclua uma tarefa que exercite os componentes **juntos** sempre que houver integração.
    - Não crie tarefas para atualizar as specs vivas: o arquivamento faz isso.
 4. Rode `validate <mudança>` e corrija os erros.

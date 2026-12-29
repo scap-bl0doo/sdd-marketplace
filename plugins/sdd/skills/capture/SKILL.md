@@ -22,7 +22,7 @@ Uma capacidade por vez, de preferência a que vai mudar em breve. Se o alvo for 
 2. Passe a capacidade, os caminhos e o idioma ao agente `sdd:code-archaeologist`.
 3. Confira por amostragem as evidências, começando pelas de confiança média e baixa. Descarte o que não se sustentar.
 4. Leve ao usuário só o que precisa de decisão: suspeitas de bug (é intencional?) e perguntas sem resposta no código. **Bug confirmado não vira requisito.** Deixe-o fora da spec e sugira `/sdd:fix`.
-5. Escreva `sdd/specs/<capacidade>/spec.md`:
+5. Escreva `sdd/specs/<capacidade>/spec.md`. Se `language` em `sdd/config.json` for inglês, os títulos são `## Purpose`, `## Requirements` e `## Code`:
 
    ```markdown
    # <Nome da capacidade>
@@ -40,7 +40,7 @@ Uma capacidade por vez, de preferência a que vai mudar em breve. Se o alvo for 
    - `src/caminho/arquivo.js`: ABC-001, ABC-002
    ```
 
-   A seção "Código" liga arquivos a requisitos. É ela que faz o plugin avisar quem editar esses arquivos depois. Para arquivos entregues por mudanças SDD, a ligação vem das tarefas e não precisa ser escrita.
+   A seção "Código" (ou "Code") liga arquivos a requisitos. É ela que faz o plugin avisar quem editar esses arquivos depois. Para arquivos entregues por mudanças SDD, a ligação vem das tarefas e não precisa ser escrita.
 
    O primeiro ID vem de `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" next-id <PREFIXO>`.
 6. Rode `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" validate` e corrija os erros.

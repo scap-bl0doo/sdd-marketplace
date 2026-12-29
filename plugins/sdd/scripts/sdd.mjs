@@ -8,14 +8,15 @@ const TEMPLATES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 
 const GUIDES = { fluxo: 'fluxo.md', specs: 'escrita-de-specs.md', prova: 'prova.md' };
 const DOCS = ['proposal', 'bug', 'delta-spec', 'design', 'tasks', 'constitution'];
 const HELP = `Uso: sdd.mjs <comando>
-  init [--lang pt-BR] [--guard off|warn|ask|deny]   prepara o projeto atual
+  init [--lang pt-BR|en] [--guard off|warn|ask|deny]
+                                                    prepara o projeto atual
   new <mudança> --track quick|full|bugfix [--no-delta]
   status [mudança] [--json]                         fase, gates e próximo passo
   validate [mudança] [--until spec|design|tasks]    sem mudança: specs vivas e todas as mudanças
   approve <mudança> <spec|design|tasks|all>         registra a aprovação do usuário
   trace [mudança] [--json]                          cenários x testes (sem mudança: specs vivas)
   prove <mudança> [--only "<filtro>"]               roda os testes e registra a prova de cada cenário
-  converge <mudança> --ref ABC-001.1 --gap ausente|parcial|contradiz
+  converge <mudança> --ref ABC-001.1 --gap ausente|parcial|contradiz (ou missing|partial|contradicts)
            --files "..." --verify "..." "<tarefa>"  cria a tarefa que fecha uma lacuna
   why [arquivo] [--json]                            requisitos vivos que o arquivo sustenta
   mark-verified <mudança> [--accept-gaps "motivo"]
@@ -68,8 +69,10 @@ function main() {
     // Servir os guias pela CLI evita um pedido de permissão para ler fora do projeto.
     if (GUIDES[a]) return out(L.read(path.join(TEMPLATES, '..', 'reference', GUIDES[a])));
     if (!DOCS.includes(a)) throw new L.SddError(`Documento desconhecido: "${a ?? ''}". Use ${[...Object.keys(GUIDES), ...DOCS].join(', ')}.`);
+    // Um modelo do projeto vale mais que o do plugin, em qualquer idioma.
     const own = root && path.join(root, 'sdd', 'templates', `${a}.md`);
-    return out(L.read(own && fs.existsSync(own) ? own : path.join(TEMPLATES, `${a}.md`)));
+    if (own && fs.existsSync(own)) return out(L.read(own));
+    return out(L.read(L.templatePath(TEMPLATES, root ? L.loadConfig(root).language : null, `${a}.md`)));
   }
   if (!root) throw new L.SddError('Projeto sem SDD (sdd/config.json não encontrado). Rode /sdd:init.');
   const config = L.loadConfig(root);
@@ -150,7 +153,7 @@ function main() {
         const { map } = L.codeMap(root);
         const rows = [...map].sort(([x], [y]) => (x < y ? -1 : 1)).map(([file, ids]) => ({ file, reqs: [...ids].sort(), exists: /[*?]/.test(file) || fs.existsSync(path.join(root, file)) }));
         if (opt.json) return out(JSON.stringify(rows, null, 2));
-        rows.forEach((r) => out(`${r.file}  ${r.reqs.join(', ')}${r.exists ? '' : '  (NÃO EXISTE MAIS: indique o novo caminho em "## Código" da spec)'}`));
+        rows.forEach((r) => out(`${r.file}  ${r.reqs.join(', ')}${r.exists ? '' : `  (NÃO EXISTE MAIS: indique o novo caminho em "## ${L.words(root).code}" da spec)`}`));
         return rows.length ? undefined : out('Nenhum arquivo ligado a requisitos vivos ainda.');
       }
       const rel = L.slash(path.relative(root, path.resolve(a)));

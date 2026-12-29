@@ -14,7 +14,7 @@ Contexto dado pelo usuário: $ARGUMENTS
 
 1. Confirme que a pasta atual é a raiz do projeto certo. Se já existir `sdd/config.json`, não reinicie: ofereça revisar a constituição.
 2. Conheça o projeto antes de perguntar: README, CLAUDE.md, manifestos (`package.json`, `composer.json`, `*.csproj`, `pyproject.toml`...), CI, pastas de teste e alguns arquivos representativos.
-3. Rode `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" init --lang <idioma>`, com o idioma em que o usuário escreve.
+3. Rode `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" init --lang <idioma>`, com o idioma em que o usuário escreve (`pt-BR`, `en`...). Modelos e títulos existem em português e inglês; em outro idioma, saem em português.
 4. Preencha `sdd/constitution.md`:
    - Comandos e stack: só o que você confirmou nos arquivos. Rode o comando de testes para ver se funciona.
    - Princípios: proponha de 3 a 7, tirados de convenções que o código já segue ou do que o usuário disse. Cada um precisa ser verificável numa revisão. Não invente regras genéricas ("código limpo") nem repita o que o linter garante.

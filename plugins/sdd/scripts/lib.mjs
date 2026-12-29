@@ -24,6 +24,16 @@ export const DEFAULT_CONFIG = {
   testPathRegex: '(^|/)(tests?|specs?|__tests__|e2e|cypress)/|[._-](test|spec)s?\\.|_test\\.|(^|/)test_|Tests?\\.\\w+$|\\.feature$',
 };
 
+// Palavras fixas que o plugin grava ou sugere nos artefatos. A leitura aceita os dois idiomas.
+const WORDS = {
+  pt: { purpose: 'Propósito', requirements: 'Requisitos', code: 'Código', convergence: 'Convergência', reason: 'Motivo', files: 'Arquivos', verify: 'Verificar', gap: 'lacuna', gaps: ['ausente', 'parcial', 'contradiz'], suite: 'suíte' },
+  en: { purpose: 'Purpose', requirements: 'Requirements', code: 'Code', convergence: 'Convergence', reason: 'Reason', files: 'Files', verify: 'Verify', gap: 'gap', gaps: ['missing', 'partial', 'contradicts'], suite: 'suite' },
+};
+// Só há textos em português e inglês: "en", "en-US"... usam inglês; qualquer outro idioma, português.
+const langKey = (language) => (/^en(?![a-z])/i.test(language ?? '') ? 'en' : 'pt');
+export const words = (root) => WORDS[langKey(loadConfig(root).language)];
+export const templatePath = (templates, language, name) => path.join(templates, ...(langKey(language) === 'en' ? ['en'] : []), name);
+
 const ID = '[A-Z][A-Z0-9]*-\\d{3,}';
 const RE_REQ = new RegExp(`^### +(${ID}): +(\\S.*)$`);
 const RE_SCN = new RegExp(`^#### +(${ID})\\.(\\d+): +(\\S.*)$`);
@@ -40,6 +50,7 @@ const SECTIONS = {
   REMOVED: /^## +(REMOVED|REMOVID[OA]S?)\b/i,
   PURPOSE: /^## +(PURPOSE|PROP[ÓO]SITO)\b/i,
 };
+const RE_CONVERGE_HEAD = /^## (Convergência|Convergence)$/;
 const RE_REQS_HEAD = /^## +(REQUIREMENTS|REQUISITOS)\b/i;
 
 // ---------- arquivos ----------
@@ -261,7 +272,7 @@ export function summary(root, slug) {
 }
 
 // ---------- validação ----------
-function checkReqs(spec, rel, add, { delta }) {
+function checkReqs(spec, rel, add, { delta, w }) {
   const seen = new Set();
   for (const o of spec.orphans) add('error', rel, o.line, `Título fora do padrão: "${o.text.trim()}". Use "### ABC-001: título" para requisitos e "#### ABC-001.1: título" para cenários.`);
   for (const r of spec.reqs) {
@@ -269,7 +280,7 @@ function checkReqs(spec, rel, add, { delta }) {
     if (seen.has(r.id)) add('error', rel, r.line, `${r.id} aparece mais de uma vez neste arquivo.`);
     seen.add(r.id);
     if (r.section === 'REMOVED') {
-      if (!/(Motivo|Reason)\W*:\W*\S/i.test(r.body.join('\n'))) add('error', rel, r.line, `${r.id}: remoção sem "Motivo:".`);
+      if (!/(Motivo|Reason)\W*:\W*\S/i.test(r.body.join('\n'))) add('error', rel, r.line, `${r.id}: remoção sem "${w.reason}:".`);
       continue;
     }
     const body = r.body.join('\n');
@@ -298,10 +309,11 @@ function checkOpen(text, rel, add) {
 export function validateSpecs(root) {
   const issues = [];
   const add = (level, file, line, msg, kind) => issues.push({ level, file, line, msg, kind });
+  const w = words(root);
   const owner = new Map();
   for (const s of mainSpecs(root)) {
     const rel = slash(path.relative(root, s.file));
-    checkReqs(s, rel, add, { delta: false });
+    checkReqs(s, rel, add, { delta: false, w });
     checkOpen(s.raw.join('\n'), rel, add);
     if (s.reqsHead < 0) add('error', rel, 1, 'Falta a seção "## Requisitos" (ou "## Requirements").');
     for (const r of s.reqs) {
@@ -316,6 +328,7 @@ export function validateChange(c, upto = 'tasks') {
   const issues = [];
   const add = (level, file, line, msg, kind) => issues.push({ level, file, line, msg, kind });
   const rel = (f) => slash(path.relative(c.root, f));
+  const w = words(c.root);
   const main = mainIndex(c.root);
   const gates = c.track.gates.slice(0, c.track.gates.indexOf(upto) + 1);
   const deltaReqs = c.deltas.flatMap((d) => d.reqs.map((r) => ({ ...r, cap: d.cap, file: rel(d.file) })));
@@ -327,10 +340,10 @@ export function validateChange(c, upto = 'tasks') {
   const owner = new Map();
   for (const d of c.deltas) {
     const r = rel(d.file);
-    checkReqs(d, r, add, { delta: true });
+    checkReqs(d, r, add, { delta: true, w });
     checkOpen(d.text, r, add);
     if (!d.reqs.length) add('error', r, 1, 'Delta sem requisitos.');
-    if (!exists(P.spec(c.root, d.cap)) && !d.purpose) add('error', r, 1, `Capacidade nova "${d.cap}": inclua "## Propósito".`);
+    if (!exists(P.spec(c.root, d.cap)) && !d.purpose) add('error', r, 1, `Capacidade nova "${d.cap}": inclua "## ${w.purpose}".`);
     for (const q of d.reqs) {
       if (owner.has(q.id) && owner.get(q.id) !== d.cap) add('error', r, q.line, `${q.id} aparece em dois deltas.`);
       owner.set(q.id, d.cap);
@@ -368,8 +381,8 @@ export function validateChange(c, upto = 'tasks') {
         ids.add(t.id);
         if (!t.refs.length && !t.infra) add('error', f, t.line, `${t.id} não cita requisito. Use [ABC-001], ou [INFRA] para trabalho de suporte.`);
         for (const x of t.refs) if (!deltaReqs.some((r) => r.id === x) && !main.has(x)) add('error', f, t.line, `${t.id} cita ${x}, que não existe.`);
-        if (!t.verify) add('error', f, t.line, `${t.id} sem linha "- Verificar:".`);
-        if (!t.files) add('warn', f, t.line, `${t.id} sem linha "- Arquivos:".`);
+        if (!t.verify) add('error', f, t.line, `${t.id} sem linha "- ${w.verify}:".`);
+        if (!t.files) add('warn', f, t.line, `${t.id} sem linha "- ${w.files}:".`);
       }
       const covered = new Set(tasks.flatMap((t) => t.refs));
       for (const r of deltaReqs) if (!covered.has(r.id)) add('error', f, 1, `${r.id} (${r.section}) não tem nenhuma tarefa.`);
@@ -571,12 +584,13 @@ export function proof(c, config, run = undefined) {
 }
 
 // ---------- convergência ----------
-export const GAPS = ['ausente', 'parcial', 'contradiz'];
 // Acrescenta uma tarefa que fecha lacuna de requisito já aprovado. Por não ampliar o escopo,
 // mantém a aprovação, e o acréscimo fica registrado em state.json.
 export function converge(c, { ref, gap, title, files, verify }) {
   if (gateStatus(c, 'tasks') !== 'ok') throw new SddError('As tarefas precisam estar aprovadas para receber convergência.');
-  if (!GAPS.includes(gap)) throw new SddError(`--gap deve ser ${GAPS.join(', ')}. O que a spec não pediu é decisão do usuário, não convergência.`);
+  const w = words(c.root);
+  const kind = Object.values(WORDS).map((x) => x.gaps.indexOf(gap)).find((i) => i >= 0);
+  if (kind === undefined) throw new SddError(`--gap deve ser ${w.gaps.join(', ')}. O que a spec não pediu é decisão do usuário, não convergência.`);
   const one = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
   if (![title, files, verify].every(one)) throw new SddError('Informe a descrição, --files e --verify.');
   if (/[[\]]/.test(title)) throw new SddError('A descrição não pode ter colchetes: use --ref para o requisito.');
@@ -584,13 +598,12 @@ export function converge(c, { ref, gap, title, files, verify }) {
   const [id, n] = (ref ?? '').split('.');
   if (!ids.has(id) || (n && !reqs.find((r) => r.id === id)?.scenarios.some((s) => s.id === ref))) throw new SddError(`${ref ?? '(sem --ref)'} não faz parte desta mudança. Escopo novo precisa entrar no delta e ser aprovado.`);
   const task = `T${String(Math.max(0, ...c.tasks.tasks.map((t) => Number(t.id.slice(1)))) + 1).padStart(3, '0')}`;
-  const head = '## Convergência';
   const body = c.tasksText.trimEnd();
-  const text = `${body}\n${maskedLines(body).includes(head) ? '' : `\n${head}\n\n`}- [ ] ${task} [${id}] ${n ? `${ref}: ` : ''}${one(title)} (lacuna: ${gap})\n  - Arquivos: ${one(files)}\n  - Verificar: ${one(verify)}\n`;
+  const text = `${body}\n${maskedLines(body).some((l) => RE_CONVERGE_HEAD.test(l)) ? '' : `\n## ${w.convergence}\n\n`}- [ ] ${task} [${id}] ${n ? `${ref}: ` : ''}${one(title)} (${w.gap}: ${w.gaps[kind]})\n  - ${w.files}: ${one(files)}\n  - ${w.verify}: ${one(verify)}\n`;
   write(path.join(c.dir, 'tasks.md'), text);
   const next = loadChange(c.root, c.slug);
   const a = c.state.approvals.tasks;
-  next.state.approvals.tasks = { ...a, hash: next.hashes.tasks, converged: [...(a.converged ?? []), { at: now(), task, ref, gap }] };
+  next.state.approvals.tasks = { ...a, hash: next.hashes.tasks, converged: [...(a.converged ?? []), { at: now(), task, ref, gap: w.gaps[kind] }] };
   next.state.verified = null;
   saveState(next);
   return task;
@@ -645,7 +658,7 @@ export function init(root, templates, { language, guard } = {}) {
   if (guard && !GUARDS.includes(guard)) throw new SddError(`guard deve ser ${GUARDS.join(', ')}`);
   writeJson(path.join(root, 'sdd', 'config.json'), { ...DEFAULT_CONFIG, ...(language && { language }), ...(guard && { guard }) });
   const target = path.join(root, 'sdd', 'constitution.md');
-  if (!exists(target)) write(target, read(path.join(templates, 'constitution.md')));
+  if (!exists(target)) write(target, read(templatePath(templates, language ?? DEFAULT_CONFIG.language, 'constitution.md')));
   for (const d of ['specs', 'changes', 'archive']) {
     fs.mkdirSync(path.join(root, 'sdd', d), { recursive: true });
     write(path.join(root, 'sdd', d, '.gitkeep'), '');
@@ -657,9 +670,10 @@ export function newChange(root, templates, slug, { track = 'quick', noDelta = fa
   if (!t) throw new SddError(`Trilha inválida: ${track} (use ${Object.keys(TRACKS).join(', ')})`);
   const dir = P.change(root, slug);
   if (exists(dir)) throw new SddError(`sdd/changes/${slug} já existe.`);
+  const { language } = loadConfig(root);
   const tpl = (n) => {
     const own = path.join(root, 'sdd', 'templates', n);
-    return read(exists(own) ? own : path.join(templates, n));
+    return read(exists(own) ? own : templatePath(templates, language, n));
   };
   write(path.join(dir, t.intent), tpl(t.intent));
   writeJson(path.join(dir, 'state.json'), { schema: 1, track, noDelta, created: now(), approvals: {}, base: {}, verified: null });
@@ -701,7 +715,7 @@ export function markVerified(c, config, { acceptGaps } = {}) {
     if (p.run.fail) throw failingError(c, config, p.run);
     gaps.push(['sem teste executado', pick('missing')], ['com teste pulado', pick('skipped')], ['que passaram sem nunca ter falhado', pick('nored')]);
     if (p.unreproduced) gaps.push(['do bug, que nenhum teste reproduziu', [...new Set(p.rows.map((r) => r.req))]]);
-    if (p.run.exit) gaps.push([`: o comando de teste terminou com código ${p.run.exit} sem apontar falha`, ['suíte']]);
+    if (p.run.exit) gaps.push([`: o comando de teste terminou com código ${p.run.exit} sem apontar falha`, [words(c.root).suite]]);
   }
   const open = gaps.filter(([, ids]) => ids.length);
   if (open.length && !acceptGaps) throw new SddError(`Falta prova.\n${open.map(([t, ids]) => `  Cenários ${t}: ${ids.join(', ')}`).join('\n')}\nResolva, marque o cenário como (manual), ou use --accept-gaps "motivo" com a concordância do usuário.`);
@@ -724,11 +738,12 @@ export function archive(c, { dryRun = false, force = false } = {}) {
   if (exists(dest)) throw new SddError(`${slash(path.relative(c.root, dest))} já existe.`);
 
   // Calcula tudo antes de gravar, para nunca deixar as specs pela metade.
+  const w = words(c.root);
   const plan = [];
   for (const d of c.deltas) {
     const f = P.spec(c.root, d.cap);
     const body = (r) => r.text.split('\n');
-    const lines = exists(f) ? read(f).split('\n') : [`# ${d.cap}`, '', '## Propósito', '', d.purpose, '', '## Requisitos', ''];
+    const lines = exists(f) ? read(f).split('\n') : [`# ${d.cap}`, '', `## ${w.purpose}`, '', d.purpose, '', `## ${w.requirements}`, ''];
     const cur = parseSpec(lines.join('\n'));
     const by = (k) => d.reqs.filter((r) => r.section === k);
     const edits = [
@@ -737,7 +752,7 @@ export function archive(c, { dryRun = false, force = false } = {}) {
     ].sort((a, b) => b.at.start - a.at.start);
     // ADDED entra depois do último requisito, ou logo após "## Requisitos".
     const last = cur.reqs.at(-1);
-    if (!last && cur.reqsHead < 0) throw new SddError(`${slash(path.relative(c.root, f))} não tem a seção "## Requisitos".`);
+    if (!last && cur.reqsHead < 0) throw new SddError(`${slash(path.relative(c.root, f))} não tem a seção "## ${w.requirements}".`);
     const insertAt = last ? last.end : cur.reqsHead + 1;
     const added = by('ADDED').flatMap((r) => [...body(r), '']);
     if (added.length) lines.splice(insertAt, 0, '', ...added);
