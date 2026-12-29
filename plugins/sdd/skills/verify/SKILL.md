@@ -26,6 +26,8 @@ Mudança: $ARGUMENTS (se vazio, use a que estiver na fase `verify`)
    | Spec errada | Fale com o usuário e atualize o delta, o que exige nova aprovação |
    | Não pedido (código além da spec) | O usuário decide: remover ou especificar |
 
+   Em projeto em inglês, escreva a tarefa em inglês. O script traduz a lacuna no arquivo.
+
    Se criou tarefas, mostre-as ao usuário em uma linha cada, execute-as com a skill `sdd:implement` e volte ao passo 2. Na segunda volta em diante, passe ao agente de novo só o nome da mudança. **Depois de três voltas com lacunas, pare** e explique o que não está convergindo.
 5. Cenários `(manual)`: peça ao usuário para conferir, com o passo a passo. Não os dê como verificados por conta própria.
 6. Com tudo cumprido e a prova em dia, rode `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" mark-verified <mudança>`. Se o usuário aceitar deixar lacunas, use `--accept-gaps "motivo dele"`.

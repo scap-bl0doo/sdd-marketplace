@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 // Sem isto, um "node --test" chamado por um teste acha que é subteste e não roda nada.
 delete process.env.NODE_TEST_CONTEXT;
 const S = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts');
-export function project(guard = 'warn') {
+export function project(guard = 'warn', lang = null) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd com espaço '));
   const p = {
     root,
@@ -32,7 +32,7 @@ export function project(guard = 'warn') {
     },
     edit: (ev, f) => p.hook(ev, { tool_name: 'Edit', tool_input: { file_path: path.join(root, f) } }),
   };
-  if (guard) p.ok('init', '--guard', guard);
+  if (guard) p.ok('init', '--guard', guard, ...(lang ? ['--lang', lang] : []));
   return p;
 }
 export const req = (id, extra = '', n = 1) => `### ${id}: Título ${id}\n\nQUANDO algo ocorre, o sistema DEVE responder 200${extra}.\n\n` +

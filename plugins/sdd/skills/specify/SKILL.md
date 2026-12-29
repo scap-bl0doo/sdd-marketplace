@@ -23,8 +23,8 @@ Nesta fase não se escreve código de produção.
 2. Leia a saída de `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" doc fluxo` e `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" doc specs`.
 3. **Triagem.** Escolha a trilha e diga qual e por quê, em uma frase. Se não precisa de SDD, diga e ofereça fazer direto. Se o pedido junta mudanças independentes, proponha separá-las.
 4. **Contexto.** Leia a constituição, as specs vivas relacionadas e o código que hoje faz algo parecido. Se a área existe no código mas não tem spec, sugira `/sdd:capture`; se o usuário preferir seguir, especifique só o que muda, como ADDED.
-5. **Dúvidas.** Pergunte apenas o que muda o que será construído e que você não consegue descobrir sozinho: no máximo 5 perguntas, com uma recomendação em cada. O resto vira premissa explícita. Registre as respostas em "Esclarecimentos".
-6. **Escreva.** Crie com `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" new <nome-kebab> --track quick|full`. Depois:
+5. **Dúvidas.** Pergunte apenas o que muda o que será construído e que você não consegue descobrir sozinho: no máximo 5 perguntas, com uma recomendação em cada. O resto vira premissa explícita. Registre as respostas em "Esclarecimentos" ("Clarifications" em projeto em inglês).
+6. **Escreva** no idioma de `language` em `sdd/config.json`, mantendo os títulos do modelo. Crie com `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" new <nome-kebab> --track quick|full`. Depois:
    - `proposal.md`: o quê e o porquê.
    - `specs/<capacidade>/spec.md`: o delta, seguindo `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" doc delta-spec`. IDs vêm de `next-id`.
 

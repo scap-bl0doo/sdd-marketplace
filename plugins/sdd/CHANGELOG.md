@@ -1,5 +1,11 @@
 # Mudanças
 
+## Não lançado
+
+### Corrigido
+
+- Projeto com `language: en` recebia modelos, títulos e tarefas de convergência em português. Agora tudo o que o plugin grava em `sdd/` sai em inglês. Projetos em português não mudam.
+
 ## 0.2.0
 
 ### Novo

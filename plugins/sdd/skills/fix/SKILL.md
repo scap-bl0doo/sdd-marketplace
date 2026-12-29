@@ -23,7 +23,7 @@ Relato: $ARGUMENTS
    - A spec já exige o comportamento certo: **o código está errado**. Não há delta; use `--no-delta` e cite o ID existente nas tarefas.
    - A spec exige o comportamento errado: **a spec está errada**. Delta MODIFIED.
    - A spec não diz nada: **havia uma lacuna**. Delta ADDED, só para este comportamento.
-5. Crie com `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" new <nome-kebab> --track bugfix [--no-delta]` e preencha `bug.md`. Capriche em "O que não pode mudar": é a proteção contra regressão. Havendo delta, siga `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" doc specs`.
+5. Crie com `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" new <nome-kebab> --track bugfix [--no-delta]` e preencha `bug.md`. Capriche em "O que não pode mudar" ("What must not change" em inglês): é a proteção contra regressão. Havendo delta, siga `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" doc specs`.
 6. Escreva `tasks.md`, seguindo `node "${CLAUDE_PLUGIN_ROOT}/scripts/sdd.mjs" doc tasks`. Em geral bastam três: teste que reproduz o bug e falha, correção, e teste do que não pode mudar.
 7. Rode `validate <mudança>`, peça uma aprovação única conforme o fluxo e rode `approve <mudança> all`.
 8. Com o teste citando o ID do cenário, rode `prove <mudança>` antes de corrigir: sem ver o bug falhar, a verificação não passa.

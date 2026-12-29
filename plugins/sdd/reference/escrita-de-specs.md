@@ -25,6 +25,8 @@ Uma capacidade é algo que o sistema oferece (`autenticacao`, `faturamento`), n�
 | Indesejado | SE <condição>, ENTÃO o sistema DEVE ... | IF <condition>, THEN the system SHALL ... |
 | Opcional | ONDE <recurso existe>, o sistema DEVE ... | WHERE <feature>, the system SHALL ... |
 
+Escreva no idioma de `language` em `sdd/config.json`. O validador aceita os dois.
+
 Combine quando preciso: `ENQUANTO <estado>, QUANDO <gatilho>, o sistema DEVE ...`
 
 Um requisito = um comportamento. Dois verbos independentes ligados por "e" costumam ser dois requisitos.
@@ -47,6 +49,18 @@ SE houver 5 falhas de login em 15 minutos para a mesma conta, ENTÃO o sistema D
 - Para um segundo ID novo com o mesmo prefixo, some 1 ou rode o comando de novo depois de salvar o arquivo.
 - Cenário que só uma pessoa consegue checar termina com `(manual)` no título.
 - Cubra o caminho feliz, o limite e a falha que importam. Não invente cenários para encher.
+
+## Palavras fixas
+
+`ADDED`, `MODIFIED`, `REMOVED`, `(manual)`, `[P]` e `[INFRA]` são iguais nos dois idiomas. As demais:
+
+| Português | Inglês |
+| --- | --- |
+| `DADO`, `QUANDO`, `ENTÃO` | `GIVEN`, `WHEN`, `THEN` |
+| `## Propósito`, `## Requisitos`, `## Código` | `## Purpose`, `## Requirements`, `## Code` |
+| `Motivo:` | `Reason:` |
+| `Arquivos:`, `Verificar:`, `(depende: T001)` | `Files:`, `Verify:`, `(depends: T001)` |
+| `[ESCLARECER: pergunta]` | `[NEEDS CLARIFICATION: question]` |
 
 ## Deltas
 
