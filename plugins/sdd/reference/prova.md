@@ -45,4 +45,5 @@ Só cenário novo ou alterado precisa ser visto falhando. Se o módulo ainda nã
 - A prova vence quando o código muda. Arquivos em `guardIgnore` e em `sdd/` não contam.
 - `--only "<filtro>"` acrescenta o filtro ao comando, para rodadas rápidas. Registra vermelho, mas a prova final exige a suíte inteira.
 - Teste falhando em requisito de outra mudança aparece como REGRESSÃO.
+- Qualquer teste falhando na suíte impede `mark-verified` e `archive`, mesmo sem citar um cenário. `--accept-gaps` não libera. Os nomes aparecem em "Testes falhando".
 - A prova mostra que o teste falhou e depois passou. Se ele afirma o que o cenário diz, quem julga é o agente `verifier`.

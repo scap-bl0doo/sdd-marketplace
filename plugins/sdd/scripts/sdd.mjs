@@ -90,7 +90,7 @@ function main() {
         out(`\n${s.slug}  [trilha ${L.TRACKS[s.track].label}]  fase: ${s.phase}`);
         for (const [g, v] of Object.entries(s.gates)) out(`  ${g.padEnd(7)} ${GATE[v]}`);
         if (s.tasks.total) out(`  tarefas ${s.tasks.done}/${s.tasks.total}${s.nextTask ? `, próxima: ${s.nextTask}` : ''}`);
-        if (s.proof?.total) out(`  prova ${!s.proof.configured ? 'indisponível: defina testCommand em sdd/config.json' : !s.proof.ran ? 'ainda não registrada' : `${s.proof.done}/${s.proof.total} cenários${s.proof.stale ? `, VENCIDA (código mudou${s.proof.changed.length ? `: ${s.proof.changed.join(', ')}` : ''})` : ''}`}`);
+        if (s.proof?.total) out(`  prova ${!s.proof.configured ? 'indisponível: defina testCommand em sdd/config.json' : !s.proof.ran ? 'ainda não registrada' : `${s.proof.done}/${s.proof.total} cenários${s.proof.stale ? `, VENCIDA (código mudou${s.proof.changed.length ? `: ${s.proof.changed.join(', ')}` : ''})` : ''}${s.proof.failed ? `, ${L.failCount(s.proof.failed)}` : ''}`}`);
         out(`  próximo: ${s.next}`);
       }
       return;
