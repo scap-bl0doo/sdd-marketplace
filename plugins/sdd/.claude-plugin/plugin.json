@@ -1,7 +1,7 @@
 {
   "name": "sdd",
   "displayName": "Spec-Driven Development",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Spec-Driven Development: especificar, projetar, planejar, implementar e verificar com specs vivas, aprovação humana, prova por cenário e memória de quais requisitos cada arquivo sustenta.",
   "author": { "name": "João Scapinello" },
   "homepage": "https://github.com/scap-bl0doo/sdd-marketplace",
