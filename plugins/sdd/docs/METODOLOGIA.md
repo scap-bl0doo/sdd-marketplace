@@ -1,6 +1,6 @@
 # SDD: o que a pesquisa mostrou e como o plugin responde
 
-Pesquisa feita em 28/12/2026 e conferida contra as fontes em 29/12/2026. Os quatro estudos usados como evidência foram lidos por completo. O que foi lido de cada fonte está em [Como cada fonte foi lida](#como-cada-fonte-foi-lida).
+Pesquisa feita em 28/12/2026 e conferida contra as fontes em 29/12/2026. Dos quatro estudos usados como evidência, só parte dos apêndices do SpecBench não foi lida. O que foi lido de cada fonte está em [Como cada fonte foi lida](#como-cada-fonte-foi-lida).
 
 ## O que é
 
